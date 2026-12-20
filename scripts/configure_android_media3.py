@@ -35,3 +35,12 @@ if missing:
 source = Path("scripts/android/MainActivity.kt.template").read_text()
 (package_dir / "MainActivity.kt").write_text(source.replace("__PACKAGE__", package_name))
 print(f"Configured Media3 Transformer for {package_name}")
+
+# Voice Studio requires microphone access at runtime.
+manifest = root / "src" / "main" / "AndroidManifest.xml"
+if manifest.exists():
+    manifest_text = manifest.read_text()
+    permission = '<uses-permission android:name="android.permission.RECORD_AUDIO" />'
+    if permission not in manifest_text:
+        manifest_text = manifest_text.replace("<application", permission + "\\n    <application", 1)
+        manifest.write_text(manifest_text)
