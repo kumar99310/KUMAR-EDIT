@@ -6,6 +6,8 @@ on:
     branches: [main, flutter-cross-platform]
     paths:
       - 'cross_platform/**'
+      - 'scripts/android/**'
+      - 'scripts/configure_android_media3.py'
       - '.github/workflows/android.yml'
 
 permissions:
