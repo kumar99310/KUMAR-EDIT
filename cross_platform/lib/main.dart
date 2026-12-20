@@ -609,19 +609,137 @@ class ProjectsPage extends StatelessWidget {
   ]);
 }
 
-class AudioPage extends StatelessWidget {
+class AudioPage extends StatefulWidget {
   const AudioPage({super.key});
   @override
-  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(18), children: [
-    const _PageHeading('Audio Studio', 'Prepare the sound for your next video.'),
-    const SizedBox(height: 18),
-    const _ToolCard(icon: Icons.mic_none_rounded, title: 'Voice recording', detail: 'Plan narration and voice-over recording.', tag: 'VOICE'),
-    const _ToolCard(icon: Icons.music_note_rounded, title: 'Music library', detail: 'Organise licensed music and sound effects.', tag: 'MUSIC'),
-    const _ToolCard(icon: Icons.graphic_eq_rounded, title: 'Audio mixing', detail: 'Plan volume, fades and track balance.', tag: 'MIXER'),
-    const _ToolCard(icon: Icons.subtitles_rounded, title: 'Captions', detail: 'Prepare subtitles and timed text.', tag: 'TEXT'),
-    const SizedBox(height: 10),
-    const Text('Audio processing and recording features will be activated when the native media engine is integrated.', style: TextStyle(color: _muted, fontSize: 12)),
-  ]);
+  State<AudioPage> createState() => _AudioPageState();
+}
+
+class _AudioPageState extends State<AudioPage> {
+  static const _tracksKey = 'audio_library_tracks';
+  static const _musicVolumeKey = 'audio_music_volume';
+  static const _voiceVolumeKey = 'audio_voice_volume';
+  static const _fadeInKey = 'audio_fade_in_seconds';
+  static const _fadeOutKey = 'audio_fade_out_seconds';
+
+  List<String> tracks = [];
+  double musicVolume = 0.8;
+  double voiceVolume = 1.0;
+  double fadeIn = 1.0;
+  double fadeOut = 1.0;
+  bool loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAudioSettings();
+  }
+
+  Future<void> _loadAudioSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      tracks = prefs.getStringList(_tracksKey) ?? [];
+      musicVolume = prefs.getDouble(_musicVolumeKey) ?? 0.8;
+      voiceVolume = prefs.getDouble(_voiceVolumeKey) ?? 1.0;
+      fadeIn = prefs.getDouble(_fadeInKey) ?? 1.0;
+      fadeOut = prefs.getDouble(_fadeOutKey) ?? 1.0;
+      loading = false;
+    });
+  }
+
+  Future<void> _saveAudioSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_tracksKey, tracks);
+    await prefs.setDouble(_musicVolumeKey, musicVolume);
+    await prefs.setDouble(_voiceVolumeKey, voiceVolume);
+    await prefs.setDouble(_fadeInKey, fadeIn);
+    await prefs.setDouble(_fadeOutKey, fadeOut);
+  }
+
+  Future<void> _importAudio() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.audio,
+        allowMultiple: true,
+        withData: false,
+      );
+      if (result == null || result.files.isEmpty) return;
+      final selected = result.files
+          .map((file) => file.path)
+          .whereType<String>()
+          .where((path) => path.isNotEmpty)
+          .toList();
+      if (selected.isEmpty) {
+        if (mounted) _message(context, 'Could not access the selected audio file on this device.');
+        return;
+      }
+      setState(() {
+        for (final path in selected) {
+          if (!tracks.contains(path)) tracks.add(path);
+        }
+      });
+      await _saveAudioSettings();
+      if (mounted) _message(context, '${selected.length} audio file(s) added to your local library.');
+    } catch (e) {
+      if (mounted) _message(context, 'Audio import failed: $e');
+    }
+  }
+
+  Future<void> _removeTrack(String path) async {
+    setState(() => tracks.remove(path));
+    await _saveAudioSettings();
+  }
+
+  String _fileName(String path) => path.split(RegExp(r'[/\\\\]')).last;
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.all(18),
+    children: [
+      const _PageHeading('Audio Studio', 'Build a local library and prepare your sound mix.'),
+      const SizedBox(height: 18),
+      _Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Expanded(child: Text('My audio library', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold))),
+          FilledButton.icon(onPressed: _importAudio, icon: const Icon(Icons.add), label: const Text('Import')),
+        ]),
+        const SizedBox(height: 8),
+        const Text('Import audio files from your phone. Files stay on this device; importing does not yet mix them into a video.', style: TextStyle(color: _muted, fontSize: 12)),
+        const SizedBox(height: 12),
+        if (loading)
+          const Center(child: Padding(padding: EdgeInsets.all(18), child: CircularProgressIndicator()))
+        else if (tracks.isEmpty)
+          const ListTile(leading: Icon(Icons.library_music_outlined, color: _purple), title: Text('No audio files yet'), subtitle: Text('Add MP3, M4A, WAV or another supported audio file.'))
+        else
+          ...tracks.map((path) => ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const CircleAvatar(backgroundColor: _panel, child: Icon(Icons.music_note, color: _purple)),
+            title: Text(_fileName(path), maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text(path, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: _muted)),
+            trailing: IconButton(tooltip: 'Remove from library', onPressed: () => _removeTrack(path), icon: const Icon(Icons.delete_outline)),
+          )),
+      ])),
+      const SizedBox(height: 16),
+      _Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Mix preparation', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 4),
+        const Text('Save preferred levels and fade durations for the next mixing stage.', style: TextStyle(color: _muted, fontSize: 12)),
+        const SizedBox(height: 16),
+        Text('Music volume · ${(musicVolume * 100).round()}%'),
+        Slider(value: musicVolume, onChanged: (v) => setState(() => musicVolume = v), onChangeEnd: (_) => _saveAudioSettings()),
+        Text('Voice volume · ${(voiceVolume * 100).round()}%'),
+        Slider(value: voiceVolume, onChanged: (v) => setState(() => voiceVolume = v), onChangeEnd: (_) => _saveAudioSettings()),
+        Text('Fade in · ${fadeIn.toStringAsFixed(1)} sec'),
+        Slider(min: 0, max: 5, divisions: 10, value: fadeIn, onChanged: (v) => setState(() => fadeIn = v), onChangeEnd: (_) => _saveAudioSettings()),
+        Text('Fade out · ${fadeOut.toStringAsFixed(1)} sec'),
+        Slider(min: 0, max: 5, divisions: 10, value: fadeOut, onChanged: (v) => setState(() => fadeOut = v), onChangeEnd: (_) => _saveAudioSettings()),
+      ])),
+      const SizedBox(height: 14),
+      const _ToolCard(icon: Icons.mic_none_rounded, title: 'Voice recording', detail: 'Native voice recording is a separate integration still to be added.', tag: 'PLANNED'),
+      const _ToolCard(icon: Icons.subtitles_rounded, title: 'Captions', detail: 'Timed subtitle editing and automatic transcription are still in development.', tag: 'PLANNED'),
+    ],
+  );
 }
 
 class SettingsPage extends StatelessWidget {
