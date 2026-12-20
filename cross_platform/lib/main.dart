@@ -75,7 +75,7 @@ class DashboardPage extends StatelessWidget {
       const Text('Create, edit and produce videos in one studio.', style: TextStyle(color: Colors.white70)),
       const SizedBox(height: 20),
       FilledButton.icon(onPressed: () => _message(context, 'Open AI Create from the bottom navigation.'), icon: const Icon(Icons.auto_awesome), label: const Text('Start creating')),
-    ]),
+    ])),
     const SizedBox(height: 24),
     const _SectionTitle('YOUR WORKSPACE', 'Choose a tool to get started'),
     const SizedBox(height: 12),
@@ -214,7 +214,6 @@ class _ToolCard extends StatelessWidget {
   const _ToolCard({required this.icon, required this.title, required this.detail, required this.tag});
   @override
   Widget build(BuildContext context) => Container(margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(15), decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(18), border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: .3))), child: Row(children: [Container(width: 46, height: 46, decoration: BoxDecoration(color: _purple.withValues(alpha: .14), borderRadius: BorderRadius.circular(14)), child: Icon(icon, color: _purple)), const SizedBox(width: 13), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(fontWeight: FontWeight.bold)), const SizedBox(height: 3), Text(detail, style: const TextStyle(color: _muted, fontSize: 12))])), const SizedBox(width: 8), Text(tag, style: const TextStyle(color: _purple, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .7))]));
-  }
 }
 class _StepTile extends StatelessWidget {
   final String number, title, detail;
