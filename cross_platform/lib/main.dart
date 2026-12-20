@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:flutter/services.dart';
 import 'video_controller_stub.dart' if (dart.library.io) 'video_controller_io.dart' as media;
 
 void main() => runApp(const KumarEditApp());
@@ -150,6 +152,8 @@ class _EditorPageState extends State<EditorPage> {
   int fileSize = 0;
   bool loading = true;
   bool importing = false;
+  bool exporting = false;
+  String? exportResultPath;
   VideoPlayerController? player;
   bool previewError = false;
   double trimStart = 0;
@@ -275,6 +279,45 @@ class _EditorPageState extends State<EditorPage> {
       splitMarkers.map((marker) => marker.inMilliseconds.toString()).toList(),
     );
     if (mounted) _message(context, 'Timeline plan saved on this device.');
+  }
+
+  Future<void> _exportTrimmedVideo() async {
+    if (filePath == null || player == null || !player!.value.isInitialized) {
+      _message(context, 'Please import and preview a video first.');
+      return;
+    }
+    final durationMs = player!.value.duration.inMilliseconds;
+    final startMs = (durationMs * trimStart).round();
+    final endMs = (durationMs * trimEnd).round();
+    if (endMs <= startMs) {
+      _message(context, 'Choose a valid trim range before exporting.');
+      return;
+    }
+    setState(() { exporting = true; exportResultPath = null; });
+    try {
+      final directory = await getApplicationDocumentsDirectory();
+      final outputPath = '${directory.path}/KUMAR_EDIT_${DateTime.now().millisecondsSinceEpoch}.mp4';
+      final result = await const MethodChannel('kumar_edit/media_export').invokeMethod<String>(
+        'exportTrimmedVideo',
+        {
+          'sourcePath': filePath,
+          'outputPath': outputPath,
+          'startMs': startMs,
+          'endMs': endMs,
+        },
+      );
+      if (!mounted) return;
+      setState(() => exportResultPath = result ?? outputPath);
+      _message(context, 'Trimmed MP4 exported successfully.');
+    } on PlatformException catch (e) {
+      if (mounted) _message(context, 'Export failed: ${e.message ?? 'Please try another video.'}');
+    } on MissingPluginException {
+      if (mounted) _message(context, 'Native video export is available in the Android APK, not in the web preview.');
+    } catch (_) {
+      if (mounted) _message(context, 'Could not export this video. Check storage and video compatibility.');
+    } finally {
+      if (mounted) setState(() => exporting = false);
+    }
   }
 
   Future<void> _saveExportSettings() async {
@@ -432,7 +475,7 @@ class _EditorPageState extends State<EditorPage> {
               ),
             ),
             const SizedBox(height: 6),
-            const Text('Timeline planning only: trim range and split markers are not yet applied to the source video. Export engine integration is still required.', style: TextStyle(color: _muted, fontSize: 11)),
+            const Text('Trim range can be exported as an MP4 on Android. Split markers are saved as an edit plan and are not yet rendered as separate clips.', style: TextStyle(color: _muted, fontSize: 11)),
             const SizedBox(height: 16),
             const Divider(),
             const SizedBox(height: 8),
@@ -473,7 +516,24 @@ class _EditorPageState extends State<EditorPage> {
                 label: const Text('Save export preferences'),
               ),
             ),
-            const Text('These are saved output preferences only. Actual rendering, transcoding and file export are not available until the media engine is integrated.', style: TextStyle(color: _muted, fontSize: 11)),
+            const Text('Resolution, frame rate, aspect ratio and MOV are saved as preferences. The first export engine currently renders trimmed MP4 using the source video settings.', style: TextStyle(color: _muted, fontSize: 11)),
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: exporting ? null : _exportTrimmedVideo,
+                icon: exporting
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.movie_creation_outlined),
+                label: Text(exporting ? 'Exporting MP4...' : 'Export trimmed MP4'),
+              ),
+            ),
+            if (exportResultPath != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: SelectableText('Saved to: $exportResultPath', style: const TextStyle(color: _muted, fontSize: 11)),
+              ),
+
           ],
           const SizedBox(height: 12),
           Container(
