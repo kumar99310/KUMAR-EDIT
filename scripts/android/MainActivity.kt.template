@@ -1,0 +1,87 @@
+package __PACKAGE__
+
+import android.net.Uri
+import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.transformer.Composition
+import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.ExportException
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.Transformer
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import java.io.File
+
+@UnstableApi
+class MainActivity : FlutterActivity() {
+    private val channelName = "kumar_edit/media_export"
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
+            .setMethodCallHandler { call, result ->
+                if (call.method != "exportTrimmedVideo") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+
+                val sourcePath = call.argument<String>("sourcePath")
+                val outputPath = call.argument<String>("outputPath")
+                val startMs = call.argument<Number>("startMs")?.toLong()
+                val endMs = call.argument<Number>("endMs")?.toLong()
+
+                if (sourcePath.isNullOrBlank() || outputPath.isNullOrBlank() ||
+                    startMs == null || endMs == null || startMs < 0 || endMs <= startMs
+                ) {
+                    result.error("INVALID_ARGUMENTS", "A valid source, output and trim range are required.", null)
+                    return@setMethodCallHandler
+                }
+
+                val input = File(sourcePath)
+                if (!input.isFile || !input.canRead()) {
+                    result.error("SOURCE_UNAVAILABLE", "The selected video cannot be read.", null)
+                    return@setMethodCallHandler
+                }
+
+                val output = File(outputPath)
+                try {
+                    output.parentFile?.mkdirs()
+                    if (output.exists()) output.delete()
+
+                    val clipping = MediaItem.ClippingConfiguration.Builder()
+                        .setStartPositionMs(startMs)
+                        .setEndPositionMs(endMs)
+                        .build()
+                    val mediaItem = MediaItem.Builder()
+                        .setUri(Uri.fromFile(input))
+                        .setClippingConfiguration(clipping)
+                        .build()
+                    val editedItem = EditedMediaItem.Builder(mediaItem).build()
+
+                    val transformer = Transformer.Builder(this)
+                        .addListener(object : Transformer.Listener {
+                            override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                                if (output.isFile && output.length() > 0L) {
+                                    result.success(output.absolutePath)
+                                } else {
+                                    result.error("EMPTY_EXPORT", "The export finished without a usable file.", null)
+                                }
+                            }
+
+                            override fun onError(
+                                composition: Composition,
+                                exportResult: ExportResult,
+                                exportException: ExportException
+                            ) {
+                                result.error("EXPORT_FAILED", exportException.message ?: "Media3 could not export this video.", null)
+                            }
+                        })
+                        .build()
+                    transformer.start(editedItem, output.absolutePath)
+                } catch (exception: Exception) {
+                    result.error("EXPORT_START_FAILED", exception.message ?: "Could not start video export.", null)
+                }
+            }
+    }
+}
