@@ -42,6 +42,9 @@ jobs:
         working-directory: cross_platform
         run: flutter create --platforms=android --project-name kumar_edit .
 
+      - name: Configure Android Media3 video export
+        run: python3 scripts/configure_android_media3.py
+
       - name: Install Flutter dependencies
         working-directory: cross_platform
         run: flutter pub get
