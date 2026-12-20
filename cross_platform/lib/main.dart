@@ -163,6 +163,7 @@ class _EditorPageState extends State<EditorPage> {
   String exportFrameRate = '30 FPS';
   String exportAspect = '9:16 Shorts / Reels';
   String exportFormat = 'MP4';
+  double previewSpeed = 1.0;
 
   @override
   void initState() {
@@ -183,6 +184,7 @@ class _EditorPageState extends State<EditorPage> {
       exportFrameRate = prefs.getString('editor_export_fps') ?? '30 FPS';
       exportAspect = prefs.getString('editor_export_aspect') ?? '9:16 Shorts / Reels';
       exportFormat = prefs.getString('editor_export_format') ?? 'MP4';
+      previewSpeed = prefs.getDouble('editor_preview_speed') ?? 1.0;
       splitMarkers
         ..clear()
         ..addAll((prefs.getStringList('editor_split_markers') ?? [])
@@ -416,6 +418,30 @@ class _EditorPageState extends State<EditorPage> {
           else
             const SizedBox.shrink(),
           if (player != null && player!.value.isInitialized) ...[
+            const SizedBox(height: 14),
+            const _FieldLabel('PREVIEW PLAYBACK SPEED'),
+            DropdownButtonFormField<double>(
+              value: previewSpeed,
+              decoration: const InputDecoration(labelText: 'Slow motion / Fast motion', border: OutlineInputBorder()),
+              items: const [
+                DropdownMenuItem(value: 0.25, child: Text('0.25× • Very slow')),
+                DropdownMenuItem(value: 0.5, child: Text('0.5× • Slow motion')),
+                DropdownMenuItem(value: 0.75, child: Text('0.75× • Smooth slow')),
+                DropdownMenuItem(value: 1.0, child: Text('1.0× • Normal')),
+                DropdownMenuItem(value: 1.25, child: Text('1.25× • Fast')),
+                DropdownMenuItem(value: 1.5, child: Text('1.5× • Faster')),
+                DropdownMenuItem(value: 2.0, child: Text('2.0× • Double speed')),
+              ],
+              onChanged: (v) async {
+                if (v == null) return;
+                setState(() => previewSpeed = v);
+                await player?.setPlaybackSpeed(v);
+                final prefs = await SharedPreferences.getInstance();
+                await prefs.setDouble('editor_preview_speed', v);
+              },
+            ),
+            const SizedBox(height: 6),
+            const Text('Playback speed changes the preview only. Export speed rendering will be connected to the native engine in a later step.', style: TextStyle(color: _muted, fontSize: 11)),
             const SizedBox(height: 14),
             const _FieldLabel('TIMELINE • TRIM RANGE'),
             Text('Select the portion you want to keep', style: TextStyle(color: _muted, fontSize: 12)),
