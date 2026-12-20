@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:video_player/video_player.dart';
 
 void main() => runApp(const KumarEditApp());
 
@@ -148,6 +149,8 @@ class _EditorPageState extends State<EditorPage> {
   int fileSize = 0;
   bool loading = true;
   bool importing = false;
+  VideoPlayerController? player;
+  bool previewError = false;
 
   @override
   void initState() {
@@ -164,6 +167,29 @@ class _EditorPageState extends State<EditorPage> {
       fileSize = prefs.getInt('editor_recent_size') ?? 0;
       loading = false;
     });
+    if (filePath != null) _openPreview(filePath!);
+  }
+
+  Future<void> _openPreview(String path) async {
+    final old = player;
+    player = null;
+    await old?.dispose();
+    if (!mounted) return;
+    setState(() => previewError = false);
+    try {
+      final next = VideoPlayerController.networkUrl(Uri.file(path));
+      await next.initialize();
+      if (!mounted) { await next.dispose(); return; }
+      setState(() => player = next);
+    } catch (_) {
+      if (mounted) setState(() => previewError = true);
+    }
+  }
+
+  @override
+  void dispose() {
+    player?.dispose();
+    super.dispose();
   }
 
   Future<void> _importVideo() async {
@@ -187,6 +213,7 @@ class _EditorPageState extends State<EditorPage> {
         filePath = selected.path;
         fileSize = selected.size;
       });
+      if (selected.path != null) await _openPreview(selected.path!);
       _message(context, 'Video added to your local editing workspace.');
     } catch (e) {
       if (mounted) _message(context, 'Could not import video. Please try another file.');
@@ -200,8 +227,11 @@ class _EditorPageState extends State<EditorPage> {
     await prefs.remove('editor_recent_name');
     await prefs.remove('editor_recent_path');
     await prefs.remove('editor_recent_size');
+    final old = player;
+    player = null;
+    await old?.dispose();
     if (!mounted) return;
-    setState(() { fileName = null; filePath = null; fileSize = 0; });
+    setState(() { fileName = null; filePath = null; fileSize = 0; previewError = false; });
   }
 
   String get _sizeLabel {
@@ -246,6 +276,16 @@ class _EditorPageState extends State<EditorPage> {
         if (loading)
           const Center(child: CircularProgressIndicator())
         else if (fileName != null)
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (player != null && player!.value.isInitialized)
+            AspectRatio(aspectRatio: player!.value.aspectRatio > 0 ? player!.value.aspectRatio : 16 / 9, child: ClipRRect(borderRadius: BorderRadius.circular(14), child: Stack(alignment: Alignment.center, children: [VideoPlayer(player!), Container(color: Colors.black26), IconButton.filled(onPressed: () { setState(() { player!.value.isPlaying ? player!.pause() : player!.play(); }); }, icon: Icon(player!.value.isPlaying ? Icons.pause : Icons.play_arrow, size: 34))])))
+          else if (previewError)
+            const Padding(padding: EdgeInsets.all(12), child: Text('Preview could not be opened. Re-import the video or check its format.', style: TextStyle(color: _muted)))
+          else if (filePath != null)
+            const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator()))
+          else
+            const SizedBox.shrink(),
+          const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.all(13),
             decoration: BoxDecoration(color: _purple.withValues(alpha: .09), borderRadius: BorderRadius.circular(14)),
@@ -260,7 +300,8 @@ class _EditorPageState extends State<EditorPage> {
               ])),
               IconButton(tooltip: 'Remove recent file', onPressed: _clearRecent, icon: const Icon(Icons.close)),
             ]),
-          )
+          ),
+          ] )
         else
           const Text('No video imported yet.', style: TextStyle(color: _muted)),
       ])),
@@ -268,7 +309,7 @@ class _EditorPageState extends State<EditorPage> {
       const _SectionTitle('EDITING WORKSPACE', 'Editing engine integration is the next development stage'),
       const SizedBox(height: 10),
       const _StepTile(number: '01', title: 'Import media', detail: 'Select a video from your phone.'),
-      const _StepTile(number: '02', title: 'Preview and timeline', detail: 'Video playback and timeline controls are not enabled yet.'),
+      const _StepTile(number: '02', title: 'Preview', detail: 'Play and pause the imported video above. Timeline editing is next.'),
       const _StepTile(number: '03', title: 'Export', detail: 'Rendering will be enabled after the native media engine is integrated.'),
       const SizedBox(height: 8),
       const Text('Your recent import name and file details are saved locally on this device. The original video is not uploaded.', style: TextStyle(color: _muted, fontSize: 12)),
