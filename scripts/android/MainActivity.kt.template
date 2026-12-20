@@ -5,7 +5,9 @@ import android.content.ContentValues
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.audio.SpeedProvider
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
@@ -34,9 +36,11 @@ class MainActivity : FlutterActivity() {
                 val outputPath = call.argument<String>("outputPath")
                 val startMs = call.argument<Number>("startMs")?.toLong()
                 val endMs = call.argument<Number>("endMs")?.toLong()
+                val speed = call.argument<Number>("speed")?.toFloat() ?: 1f
 
                 if (sourcePath.isNullOrBlank() || outputPath.isNullOrBlank() ||
-                    startMs == null || endMs == null || startMs < 0 || endMs <= startMs
+                    startMs == null || endMs == null || startMs < 0 || endMs <= startMs ||
+                    !speed.isFinite() || speed < 0.25f || speed > 2.0f
                 ) {
                     result.error("INVALID_ARGUMENTS", "A valid source, output and trim range are required.", null)
                     return@setMethodCallHandler
@@ -61,7 +65,13 @@ class MainActivity : FlutterActivity() {
                         .setUri(Uri.fromFile(input))
                         .setClippingConfiguration(clipping)
                         .build()
-                    val editedItem = EditedMediaItem.Builder(mediaItem).build()
+                    val speedProvider = object : SpeedProvider {
+                        override fun getSpeed(timeUs: Long): Float = speed
+                        override fun getNextSpeedChangeTimeUs(timeUs: Long): Long = C.TIME_UNSET
+                    }
+                    val editedItem = EditedMediaItem.Builder(mediaItem)
+                        .setSpeed(speedProvider)
+                        .build()
 
                     val transformer = Transformer.Builder(this)
                         .addListener(object : Transformer.Listener {
