@@ -308,7 +308,7 @@ class _EditorPageState extends State<EditorPage> {
       );
       if (!mounted) return;
       setState(() => exportResultPath = result ?? outputPath);
-      _message(context, 'Trimmed MP4 exported successfully.');
+      _message(context, 'Trimmed MP4 saved. Check Movies > KUMAR EDIT on your phone.');
     } on PlatformException catch (e) {
       if (mounted) _message(context, 'Export failed: ${e.message ?? 'Please try another video.'}');
     } on MissingPluginException {
@@ -531,7 +531,7 @@ class _EditorPageState extends State<EditorPage> {
             if (exportResultPath != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: SelectableText('Saved to: $exportResultPath', style: const TextStyle(color: _muted, fontSize: 11)),
+                child: SelectableText(exportResultPath!.startsWith('content://') ? 'Saved in Movies / KUMAR EDIT' : 'Saved to: $exportResultPath', style: const TextStyle(color: _muted, fontSize: 11)),
               ),
 
           ],
