@@ -2,6 +2,7 @@
   "name": "kumar-edit-api",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "description": "KUMAR EDIT API foundation",
   "engines": { "node": ">=22" },
   "scripts": {
