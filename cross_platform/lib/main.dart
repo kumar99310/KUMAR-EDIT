@@ -346,6 +346,15 @@ class _EditorPageState extends State<EditorPage> {
     }
   }
 
+  Future<void> _saveAudioMixSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble('audio_music_volume', exportMusicVolume);
+    await prefs.setDouble('audio_voice_volume', exportVoiceVolume);
+    await prefs.setBool('audio_lane_video_enabled', exportVideoAudioEnabled);
+    await prefs.setBool('audio_lane_music_enabled', exportMusicEnabled);
+    if (mounted) _message(context, 'Audio mix settings saved on this device.');
+  }
+
   Future<void> _saveExportSettings() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('editor_export_resolution', exportResolution);
@@ -529,6 +538,35 @@ class _EditorPageState extends State<EditorPage> {
             const SizedBox(height: 16),
             const Divider(),
             const SizedBox(height: 8),
+            const _FieldLabel('AUDIO MIXER • TRACK CONTROLS'),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Original video audio'),
+              subtitle: const Text('Enable or mute the sound from your video'),
+              value: exportVideoAudioEnabled,
+              onChanged: (v) => setState(() => exportVideoAudioEnabled = v),
+            ),
+            Text('Original audio volume · ${(exportVoiceVolume * 100).round()}%', style: const TextStyle(fontSize: 12, color: _muted)),
+            Slider(value: exportVoiceVolume, onChanged: exportVideoAudioEnabled ? (v) => setState(() => exportVoiceVolume = v) : null),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Background music'),
+              subtitle: Text(musicTrackPath == null ? 'Select a track in Audio Studio first' : _fileName(musicTrackPath!)),
+              value: exportMusicEnabled,
+              onChanged: (v) => setState(() => exportMusicEnabled = v),
+            ),
+            Text('Music volume · ${(exportMusicVolume * 100).round()}%', style: const TextStyle(fontSize: 12, color: _muted)),
+            Slider(value: exportMusicVolume, onChanged: exportMusicEnabled ? (v) => setState(() => exportMusicVolume = v) : null),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _saveAudioMixSettings,
+                icon: const Icon(Icons.graphic_eq),
+                label: const Text('Save audio mix settings'),
+              ),
+            ),
+            const Text('These controls apply to original video audio and the selected background music during MP4 export. Recorded narration is not yet mixed into the exported video.', style: TextStyle(color: _muted, fontSize: 11)),
+            const SizedBox(height: 16),
             const _FieldLabel('EXPORT PREFERENCES'),
             DropdownButtonFormField<String>(
               value: exportResolution,
