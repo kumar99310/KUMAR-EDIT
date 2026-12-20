@@ -9,9 +9,9 @@ if not gradle.exists():
     raise SystemExit("Generated Android app Gradle file was not found.")
 
 text = gradle.read_text()
-namespace = re.search(r'namespace\\s*(?:=\\s*)?["\']([^"\']+)["\']', text)
+namespace = re.search(r'namespace\s*(?:=\s*)?["\']([^"\']+)["\']', text)
 if not namespace:
-    namespace = re.search(r'applicationId\\s*(?:=\\s*)?["\']([^"\']+)["\']', text)
+    namespace = re.search(r'applicationId\s*(?:=\s*)?["\']([^"\']+)["\']', text)
 if not namespace:
     raise SystemExit("Could not determine the generated Android namespace.")
 package_name = namespace.group(1)
@@ -26,9 +26,9 @@ dependencies = [
 missing = [item for item in dependencies if item not in text]
 if missing:
     if gradle.suffix == ".kts":
-        block = "\\ndependencies {\\n" + "".join(f'    implementation("{item}")\\n' for item in missing) + "}\\n"
+        block = "\ndependencies {\n" + "".join(f'    implementation("{item}")\n' for item in missing) + "}\n"
     else:
-        block = "\\ndependencies {\\n" + "".join(f"    implementation \\"{item}\\"\\n" for item in missing) + "}\\n"
+        block = "\ndependencies {\n" + "".join(f'    implementation "{item}"\n' for item in missing) + "}\n"
     text += block
     gradle.write_text(text)
 
