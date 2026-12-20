@@ -652,6 +652,9 @@ class _AudioPageState extends State<AudioPage> {
   final AudioRecorder voiceRecorder = AudioRecorder();
   bool isRecordingVoice = false;
   String? recordedVoicePath;
+  bool videoAudioEnabled = true;
+  bool musicTrackEnabled = true;
+  bool voiceRecordingEnabled = true;
 
   @override
   void initState() {
@@ -680,6 +683,9 @@ class _AudioPageState extends State<AudioPage> {
       fadeIn = prefs.getDouble(_fadeInKey) ?? 1.0;
       fadeOut = prefs.getDouble(_fadeOutKey) ?? 1.0;
       recordedVoicePath = prefs.getString('audio_recorded_voice_path');
+      videoAudioEnabled = prefs.getBool('audio_lane_video_enabled') ?? true;
+      musicTrackEnabled = prefs.getBool('audio_lane_music_enabled') ?? true;
+      voiceRecordingEnabled = prefs.getBool('audio_lane_voice_enabled') ?? true;
       loading = false;
     });
     await audioPlayer.setVolume(musicVolume);
@@ -692,6 +698,9 @@ class _AudioPageState extends State<AudioPage> {
     await prefs.setDouble(_voiceVolumeKey, voiceVolume);
     await prefs.setDouble(_fadeInKey, fadeIn);
     await prefs.setDouble(_fadeOutKey, fadeOut);
+    await prefs.setBool('audio_lane_video_enabled', videoAudioEnabled);
+    await prefs.setBool('audio_lane_music_enabled', musicTrackEnabled);
+    await prefs.setBool('audio_lane_voice_enabled', voiceRecordingEnabled);
   }
 
   Future<void> _startVoiceRecording() async {
@@ -895,6 +904,38 @@ class _AudioPageState extends State<AudioPage> {
         ])),
       const SizedBox(height: 16),
       _Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Multitrack Audio Timeline', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 4),
+        const Text('Manage your audio lanes independently. Lane settings are saved on this device.', style: TextStyle(color: _muted, fontSize: 12)),
+        const SizedBox(height: 12),
+        _AudioLaneTile(
+          icon: Icons.movie_outlined,
+          title: 'Track 1 · Original video audio',
+          subtitle: 'Sound captured in your imported video',
+          enabled: videoAudioEnabled,
+          onChanged: (v) { setState(() => videoAudioEnabled = v); _saveAudioSettings(); },
+        ),
+        const Divider(height: 18),
+        _AudioLaneTile(
+          icon: Icons.music_note,
+          title: 'Track 2 · Background music',
+          subtitle: activeTrack == null ? 'No music selected' : _fileName(activeTrack!),
+          enabled: musicTrackEnabled,
+          onChanged: (v) { setState(() => musicTrackEnabled = v); _saveAudioSettings(); },
+        ),
+        const Divider(height: 18),
+        _AudioLaneTile(
+          icon: Icons.mic_none,
+          title: 'Track 3 · Voice recording',
+          subtitle: recordedVoicePath == null ? 'No narration recorded' : _fileName(recordedVoicePath!),
+          enabled: voiceRecordingEnabled,
+          onChanged: (v) { setState(() => voiceRecordingEnabled = v); _saveAudioSettings(); },
+        ),
+        const SizedBox(height: 8),
+        const Text('Original video audio and background music switches affect video export. Voice recording is saved and previewable; placing it on the rendered timeline is still being developed.', style: TextStyle(color: _muted, fontSize: 11)),
+      ])),
+      const SizedBox(height: 16),
+      _Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Mix preparation', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
         const SizedBox(height: 4),
         const Text('Save preferred levels and fade durations for the next mixing stage.', style: TextStyle(color: _muted, fontSize: 12)),
@@ -936,6 +977,25 @@ class _AudioPageState extends State<AudioPage> {
       const _ToolCard(icon: Icons.subtitles_rounded, title: 'Captions', detail: 'Timed subtitle editing and automatic transcription are still in development.', tag: 'PLANNED'),
     ],
   );
+}
+
+class _AudioLaneTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool enabled;
+  final ValueChanged<bool> onChanged;
+  const _AudioLaneTile({required this.icon, required this.title, required this.subtitle, required this.enabled, required this.onChanged});
+  @override
+  Widget build(BuildContext context) => Row(children: [
+    Icon(icon, color: _purple),
+    const SizedBox(width: 10),
+    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+      Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 11)),
+    ])),
+    Switch(value: enabled, onChanged: onChanged),
+  ]);
 }
 
 class SettingsPage extends StatelessWidget {
