@@ -155,6 +155,10 @@ class _EditorPageState extends State<EditorPage> {
   double trimStart = 0;
   double trimEnd = 1;
   final List<Duration> splitMarkers = [];
+  String exportResolution = '1080p';
+  String exportFrameRate = '30 FPS';
+  String exportAspect = '9:16 Shorts / Reels';
+  String exportFormat = 'MP4';
 
   @override
   void initState() {
@@ -171,6 +175,10 @@ class _EditorPageState extends State<EditorPage> {
       fileSize = prefs.getInt('editor_recent_size') ?? 0;
       trimStart = prefs.getDouble('editor_trim_start') ?? 0;
       trimEnd = prefs.getDouble('editor_trim_end') ?? 1;
+      exportResolution = prefs.getString('editor_export_resolution') ?? '1080p';
+      exportFrameRate = prefs.getString('editor_export_fps') ?? '30 FPS';
+      exportAspect = prefs.getString('editor_export_aspect') ?? '9:16 Shorts / Reels';
+      exportFormat = prefs.getString('editor_export_format') ?? 'MP4';
       splitMarkers
         ..clear()
         ..addAll((prefs.getStringList('editor_split_markers') ?? [])
@@ -267,6 +275,15 @@ class _EditorPageState extends State<EditorPage> {
       splitMarkers.map((marker) => marker.inMilliseconds.toString()).toList(),
     );
     if (mounted) _message(context, 'Timeline plan saved on this device.');
+  }
+
+  Future<void> _saveExportSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('editor_export_resolution', exportResolution);
+    await prefs.setString('editor_export_fps', exportFrameRate);
+    await prefs.setString('editor_export_aspect', exportAspect);
+    await prefs.setString('editor_export_format', exportFormat);
+    if (mounted) _message(context, 'Export preferences saved on this device. Rendering is not enabled yet.');
   }
 
   String _timeLabel(Duration value) {
@@ -416,6 +433,47 @@ class _EditorPageState extends State<EditorPage> {
             ),
             const SizedBox(height: 6),
             const Text('Timeline planning only: trim range and split markers are not yet applied to the source video. Export engine integration is still required.', style: TextStyle(color: _muted, fontSize: 11)),
+            const SizedBox(height: 16),
+            const Divider(),
+            const SizedBox(height: 8),
+            const _FieldLabel('EXPORT PREFERENCES'),
+            DropdownButtonFormField<String>(
+              value: exportResolution,
+              decoration: const InputDecoration(labelText: 'Resolution'),
+              items: ['720p', '1080p', '1440p', '4K'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+              onChanged: (v) => setState(() => exportResolution = v ?? exportResolution),
+            ),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              value: exportFrameRate,
+              decoration: const InputDecoration(labelText: 'Frame rate'),
+              items: ['24 FPS', '25 FPS', '30 FPS', '60 FPS'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+              onChanged: (v) => setState(() => exportFrameRate = v ?? exportFrameRate),
+            ),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              value: exportAspect,
+              decoration: const InputDecoration(labelText: 'Video format / aspect'),
+              items: ['9:16 Shorts / Reels', '16:9 YouTube', '1:1 Square', '4:5 Portrait', '21:9 Cinematic'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+              onChanged: (v) => setState(() => exportAspect = v ?? exportAspect),
+            ),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              value: exportFormat,
+              decoration: const InputDecoration(labelText: 'File type'),
+              items: ['MP4', 'MOV'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+              onChanged: (v) => setState(() => exportFormat = v ?? exportFormat),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _saveExportSettings,
+                icon: const Icon(Icons.tune),
+                label: const Text('Save export preferences'),
+              ),
+            ),
+            const Text('These are saved output preferences only. Actual rendering, transcoding and file export are not available until the media engine is integrated.', style: TextStyle(color: _muted, fontSize: 11)),
           ],
           const SizedBox(height: 12),
           Container(
