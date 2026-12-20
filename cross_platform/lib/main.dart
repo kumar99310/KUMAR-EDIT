@@ -733,8 +733,11 @@ class _AudioPageState extends State<AudioPage> {
   Future<void> _removeTrack(String path) async {
     if (activeTrack == path) {
       await audioPlayer.stop();
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('audio_selected_music_track');
       if (mounted) setState(() { activeTrack = null; audioPlaying = false; });
     }
+    if (!mounted) return;
     setState(() => tracks.remove(path));
     await _saveAudioSettings();
   }
