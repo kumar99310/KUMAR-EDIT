@@ -174,6 +174,10 @@ class _EditorPageState extends State<EditorPage> {
   double exportFadeOut = 1.0;
   bool exportVideoAudioEnabled = true;
   bool exportMusicEnabled = true;
+  String? recordedVoicePath;
+  bool exportRecordedVoiceEnabled = true;
+  double exportRecordedVoiceVolume = 1.0;
+  double exportRecordedVoiceOffset = 0.0;
 
   @override
   void initState() {
@@ -202,6 +206,10 @@ class _EditorPageState extends State<EditorPage> {
       exportFadeOut = prefs.getDouble('audio_fade_out_seconds') ?? 1.0;
       exportVideoAudioEnabled = prefs.getBool('audio_lane_video_enabled') ?? true;
       exportMusicEnabled = prefs.getBool('audio_lane_music_enabled') ?? true;
+      recordedVoicePath = prefs.getString('audio_recorded_voice_path');
+      exportRecordedVoiceEnabled = prefs.getBool('audio_lane_voice_enabled') ?? true;
+      exportRecordedVoiceVolume = prefs.getDouble('audio_recorded_voice_volume') ?? 1.0;
+      exportRecordedVoiceOffset = prefs.getDouble('audio_recorded_voice_offset') ?? 0.0;
       splitMarkers
         ..clear()
         ..addAll((prefs.getStringList('editor_split_markers') ?? [])
@@ -317,8 +325,9 @@ class _EditorPageState extends State<EditorPage> {
       final directory = await getApplicationDocumentsDirectory();
       final outputPath = '${directory.path}/KUMAR_EDIT_${DateTime.now().millisecondsSinceEpoch}.mp4';
       final includeMusic = musicTrackPath != null && exportMusicEnabled;
+      final includeRecordedVoice = recordedVoicePath != null && exportRecordedVoiceEnabled;
       final result = await const MethodChannel('kumar_edit/media_export').invokeMethod<String>(
-        includeMusic ? 'exportVideoWithMusic' : 'exportTrimmedVideo',
+        includeMusic || includeRecordedVoice ? 'exportVideoWithMusic' : 'exportTrimmedVideo',
         {
           'sourcePath': filePath,
           'outputPath': outputPath,
@@ -330,11 +339,14 @@ class _EditorPageState extends State<EditorPage> {
           'fadeInSeconds': exportFadeIn,
           'fadeOutSeconds': exportFadeOut,
           if (includeMusic) 'musicPath': musicTrackPath,
+          if (includeRecordedVoice) 'recordedVoicePath': recordedVoicePath,
+          'recordedVoiceVolume': exportRecordedVoiceVolume,
+          'recordedVoiceOffsetMs': (exportRecordedVoiceOffset * 1000).round(),
         },
       );
       if (!mounted) return;
       setState(() => exportResultPath = result ?? outputPath);
-      _message(context, includeMusic ? 'Video with background music exported. Check Movies > KUMAR EDIT.' : 'Video exported. Check Movies > KUMAR EDIT.');
+      _message(context, includeMusic && includeRecordedVoice ? 'Video, music and narration exported. Check Movies > KUMAR EDIT.' : includeMusic ? 'Video with background music exported. Check Movies > KUMAR EDIT.' : includeRecordedVoice ? 'Video with narration exported. Check Movies > KUMAR EDIT.' : 'Video exported. Check Movies > KUMAR EDIT.');
     } on PlatformException catch (e) {
       if (mounted) _message(context, 'Export failed: ${e.message ?? 'Please try another video.'}');
     } on MissingPluginException {
@@ -352,6 +364,9 @@ class _EditorPageState extends State<EditorPage> {
     await prefs.setDouble('audio_voice_volume', exportVoiceVolume);
     await prefs.setBool('audio_lane_video_enabled', exportVideoAudioEnabled);
     await prefs.setBool('audio_lane_music_enabled', exportMusicEnabled);
+    await prefs.setBool('audio_lane_voice_enabled', exportRecordedVoiceEnabled);
+    await prefs.setDouble('audio_recorded_voice_volume', exportRecordedVoiceVolume);
+    await prefs.setDouble('audio_recorded_voice_offset', exportRecordedVoiceOffset);
     if (mounted) _message(context, 'Audio mix settings saved on this device.');
   }
 
@@ -565,7 +580,19 @@ class _EditorPageState extends State<EditorPage> {
                 label: const Text('Save audio mix settings'),
               ),
             ),
-            const Text('These controls apply to original video audio and the selected background music during MP4 export. Recorded narration is not yet mixed into the exported video.', style: TextStyle(color: _muted, fontSize: 11)),
+            const Divider(height: 22),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Recorded narration track'),
+              subtitle: Text(recordedVoicePath == null ? 'Record narration in Audio Studio first' : _fileName(recordedVoicePath!)),
+              value: exportRecordedVoiceEnabled,
+              onChanged: recordedVoicePath == null ? null : (v) => setState(() => exportRecordedVoiceEnabled = v),
+            ),
+            Text('Narration volume · ${(exportRecordedVoiceVolume * 100).round()}%', style: const TextStyle(fontSize: 12, color: _muted)),
+            Slider(value: exportRecordedVoiceVolume, onChanged: exportRecordedVoiceEnabled ? (v) => setState(() => exportRecordedVoiceVolume = v) : null),
+            Text('Narration start position · ${exportRecordedVoiceOffset.toStringAsFixed(1)} sec', style: const TextStyle(fontSize: 12, color: _muted)),
+            Slider(min: 0, max: 120, divisions: 120, value: exportRecordedVoiceOffset.clamp(0.0, 120.0), onChanged: exportRecordedVoiceEnabled ? (v) => setState(() => exportRecordedVoiceOffset = v) : null),
+            const Text('Narration is placed after the selected start delay. If it extends beyond the video, the export engine may need to trim it.', style: TextStyle(color: _muted, fontSize: 11)),
             const SizedBox(height: 16),
             const _FieldLabel('EXPORT PREFERENCES'),
             DropdownButtonFormField<String>(
