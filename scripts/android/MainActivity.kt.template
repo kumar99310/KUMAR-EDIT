@@ -1,6 +1,7 @@
 package __PACKAGE__
 
 import android.net.Uri
+import android.media.MediaMetadataRetriever
 import android.content.ContentValues
 import android.os.Build
 import android.os.Environment
@@ -43,6 +44,9 @@ class MainActivity : FlutterActivity() {
                 val speed = call.argument<Number>("speed")?.toFloat() ?: 1f
                 val musicPath = call.argument<String>("musicPath")
                 val musicVolume = (call.argument<Number>("musicVolume")?.toFloat() ?: 0.8f).coerceIn(0f, 1f)
+                val recordedVoicePath = call.argument<String>("recordedVoicePath")
+                val recordedVoiceVolume = (call.argument<Number>("recordedVoiceVolume")?.toFloat() ?: 1f).coerceIn(0f, 1f)
+                val recordedVoiceOffsetMs = (call.argument<Number>("recordedVoiceOffsetMs")?.toLong() ?: 0L).coerceIn(0L, 120_000L)
                 val voiceVolume = (call.argument<Number>("voiceVolume")?.toFloat() ?: 1f).coerceIn(0f, 1f)
                 val fadeInMs = ((call.argument<Number>("fadeInSeconds")?.toFloat() ?: 0f).coerceAtLeast(0f) * 1000f).toLong()
                 val fadeOutMs = ((call.argument<Number>("fadeOutSeconds")?.toFloat() ?: 0f).coerceAtLeast(0f) * 1000f).toLong()
@@ -116,13 +120,15 @@ class MainActivity : FlutterActivity() {
                             }
                         })
                         .build()
+                    val videoSequence = EditedMediaItemSequence.withAudioAndVideoFrom(listOf(editedItem))
+                    val audioSequences = mutableListOf<EditedMediaItemSequence>()
+
                     if (call.method == "exportVideoWithMusic" && !musicPath.isNullOrBlank()) {
                         val musicFile = File(musicPath)
                         if (!musicFile.isFile || !musicFile.canRead()) {
                             result.error("MUSIC_UNAVAILABLE", "The selected background music file cannot be read.", null)
                             return@setMethodCallHandler
                         }
-                        val videoSequence = EditedMediaItemSequence.withAudioAndVideoFrom(listOf(editedItem))
                         val musicGainBuilder = DefaultGainProvider.Builder(musicVolume)
                         if (fadeInMs > 0L) musicGainBuilder.addFadeAt(0L, fadeInMs * 1000L, DefaultGainProvider.FADE_IN_LINEAR)
                         if (fadeOutMs > 0L) musicGainBuilder.addFadeAt((outputDurationUs - fadeOutMs * 1000L).coerceAtLeast(0L), minOf(fadeOutMs * 1000L, outputDurationUs), DefaultGainProvider.FADE_OUT_LINEAR)
@@ -130,11 +136,55 @@ class MainActivity : FlutterActivity() {
                         val musicItem = EditedMediaItem.Builder(
                             MediaItem.fromUri(Uri.fromFile(musicFile))
                         ).setEffects(Effects(listOf(musicGain), emptyList())).build()
-                        val musicSequence = EditedMediaItemSequence.withAudioFrom(listOf(musicItem))
-                            .buildUpon()
-                            .setIsLooping(true)
+                        audioSequences.add(
+                            EditedMediaItemSequence.withAudioFrom(listOf(musicItem))
+                                .buildUpon()
+                                .setIsLooping(true)
+                                .build()
+                        )
+                    }
+
+                    if (!recordedVoicePath.isNullOrBlank()) {
+                        val voiceFile = File(recordedVoicePath)
+                        if (!voiceFile.isFile || !voiceFile.canRead()) {
+                            result.error("VOICE_UNAVAILABLE", "The recorded narration file cannot be read.", null)
+                            return@setMethodCallHandler
+                        }
+                        val remainingMs = (outputDurationUs / 1000L - recordedVoiceOffsetMs).coerceAtLeast(1L)
+                        val metadata = MediaMetadataRetriever()
+                        val voiceDurationMs = try {
+                            metadata.setDataSource(voiceFile.absolutePath)
+                            metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                        } finally {
+                            metadata.release()
+                        }
+                        val voiceEndMs = voiceDurationMs?.let { minOf(it, remainingMs) } ?: remainingMs
+                        val voiceClipping = MediaItem.ClippingConfiguration.Builder()
+                            .setEndPositionMs(voiceEndMs.coerceAtLeast(1L))
                             .build()
-                        transformer.start(Composition.Builder(videoSequence, musicSequence).build(), output.absolutePath)
+                        val voiceMediaItem = MediaItem.Builder()
+                            .setUri(Uri.fromFile(voiceFile))
+                            .setClippingConfiguration(voiceClipping)
+                            .build()
+                        val voiceGain = GainProcessor(DefaultGainProvider.Builder(recordedVoiceVolume).build())
+                        val voiceItem = EditedMediaItem.Builder(voiceMediaItem)
+                            .setEffects(Effects(listOf(voiceGain), emptyList()))
+                            .build()
+                        val voiceItems = mutableListOf<EditedMediaItem>()
+                        if (recordedVoiceOffsetMs > 0L) {
+                            val silenceFile = File(cacheDir, "kumar_edit_silence_${System.currentTimeMillis()}.wav")
+                            writeSilenceWav(silenceFile, recordedVoiceOffsetMs)
+                            voiceItems.add(EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(silenceFile))).build())
+                        }
+                        voiceItems.add(voiceItem)
+                        audioSequences.add(EditedMediaItemSequence.withAudioFrom(voiceItems))
+                    }
+
+                    if (audioSequences.isNotEmpty()) {
+                        transformer.start(
+                            Composition.Builder(videoSequence, *audioSequences.toTypedArray()).build(),
+                            output.absolutePath
+                        )
                     } else {
                         transformer.start(editedItem, output.absolutePath)
                     }
@@ -142,6 +192,45 @@ class MainActivity : FlutterActivity() {
                     result.error("EXPORT_START_FAILED", exception.message ?: "Could not start video export.", null)
                 }
             }
+    }
+
+    private fun writeSilenceWav(file: File, durationMs: Long) {
+        val sampleRate = 44100
+        val channels = 1
+        val bitsPerSample = 16
+        val dataSize = ((durationMs.coerceAtLeast(1L) * sampleRate * channels * bitsPerSample) / 8000L).toInt()
+        file.outputStream().buffered().use { out ->
+            fun writeIntLE(value: Int) {
+                out.write(value and 0xff)
+                out.write((value shr 8) and 0xff)
+                out.write((value shr 16) and 0xff)
+                out.write((value shr 24) and 0xff)
+            }
+            fun writeShortLE(value: Int) {
+                out.write(value and 0xff)
+                out.write((value shr 8) and 0xff)
+            }
+            out.write("RIFF".toByteArray(Charsets.US_ASCII))
+            writeIntLE(36 + dataSize)
+            out.write("WAVE".toByteArray(Charsets.US_ASCII))
+            out.write("fmt ".toByteArray(Charsets.US_ASCII))
+            writeIntLE(16)
+            writeShortLE(1)
+            writeShortLE(channels)
+            writeIntLE(sampleRate)
+            writeIntLE(sampleRate * channels * bitsPerSample / 8)
+            writeShortLE(channels * bitsPerSample / 8)
+            writeShortLE(bitsPerSample)
+            out.write("data".toByteArray(Charsets.US_ASCII))
+            writeIntLE(dataSize)
+            val zeroBuffer = ByteArray(8192)
+            var remaining = dataSize
+            while (remaining > 0) {
+                val count = minOf(remaining, zeroBuffer.size)
+                out.write(zeroBuffer, 0, count)
+                remaining -= count
+            }
+        }
     }
 
     private fun publishToMovies(source: File): String {
