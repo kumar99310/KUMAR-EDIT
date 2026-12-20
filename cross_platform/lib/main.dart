@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:record/record.dart';
+import 'voice_file_stub.dart' if (dart.library.io) 'voice_file_io.dart' as voice_files;
 import 'video_controller_stub.dart' if (dart.library.io) 'video_controller_io.dart' as media;
 
 void main() => runApp(const KumarEditApp());
@@ -749,8 +750,7 @@ class _AudioPageState extends State<AudioPage> {
     if (path == null) return;
     await audioPlayer.stop();
     try {
-      final file = File(path);
-      if (await file.exists()) await file.delete();
+      await voice_files.deleteVoiceFile(path);
     } catch (_) {}
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('audio_recorded_voice_path');
