@@ -1,5 +1,9 @@
 name: KUMAR EDIT Android Build
 
+concurrency:
+  group: kumar-edit-android-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   workflow_dispatch:
   push:
