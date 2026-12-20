@@ -155,6 +155,7 @@ class _EditorPageState extends State<EditorPage> {
   bool importing = false;
   bool exporting = false;
   String? exportResultPath;
+  String? musicTrackPath;
   VideoPlayerController? player;
   bool previewError = false;
   double trimStart = 0;
@@ -186,6 +187,7 @@ class _EditorPageState extends State<EditorPage> {
       exportAspect = prefs.getString('editor_export_aspect') ?? '9:16 Shorts / Reels';
       exportFormat = prefs.getString('editor_export_format') ?? 'MP4';
       previewSpeed = prefs.getDouble('editor_preview_speed') ?? 1.0;
+      musicTrackPath = prefs.getString('audio_selected_music_track');
       splitMarkers
         ..clear()
         ..addAll((prefs.getStringList('editor_split_markers') ?? [])
@@ -301,18 +303,19 @@ class _EditorPageState extends State<EditorPage> {
       final directory = await getApplicationDocumentsDirectory();
       final outputPath = '${directory.path}/KUMAR_EDIT_${DateTime.now().millisecondsSinceEpoch}.mp4';
       final result = await const MethodChannel('kumar_edit/media_export').invokeMethod<String>(
-        'exportTrimmedVideo',
+        musicTrackPath == null ? 'exportTrimmedVideo' : 'exportVideoWithMusic',
         {
           'sourcePath': filePath,
           'outputPath': outputPath,
           'startMs': startMs,
           'endMs': endMs,
           'speed': previewSpeed,
+          if (musicTrackPath != null) 'musicPath': musicTrackPath,
         },
       );
       if (!mounted) return;
       setState(() => exportResultPath = result ?? outputPath);
-      _message(context, 'Trimmed MP4 saved. Check Movies > KUMAR EDIT on your phone.');
+      _message(context, musicTrackPath == null ? 'Trimmed MP4 saved. Check Movies > KUMAR EDIT on your phone.' : 'Video with background music exported. Check Movies > KUMAR EDIT.');
     } on PlatformException catch (e) {
       if (mounted) _message(context, 'Export failed: ${e.message ?? 'Please try another video.'}');
     } on MissingPluginException {
@@ -708,6 +711,8 @@ class _AudioPageState extends State<AudioPage> {
         return;
       }
       if (activeTrack != path) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('audio_selected_music_track', path);
         await audioPlayer.setFilePath(path);
         await audioPlayer.setVolume(musicVolume);
         if (!mounted) return;
@@ -762,6 +767,9 @@ class _AudioPageState extends State<AudioPage> {
       ])),
       if (activeTrack != null)
         _Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Selected for video export', style: TextStyle(color: _purple, fontWeight: FontWeight.bold, fontSize: 12)),
+          const Text('The track you preview here will be used as looping background music when you export from Video Editor.', style: TextStyle(color: _muted, fontSize: 11)),
+          const SizedBox(height: 8),
           const Text('Now playing', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
           const SizedBox(height: 6),
           Text(_fileName(activeTrack!), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 12)),
