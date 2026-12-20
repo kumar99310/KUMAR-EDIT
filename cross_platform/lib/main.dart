@@ -169,6 +169,14 @@ class _EditorPageState extends State<EditorPage> {
       fileName = prefs.getString('editor_recent_name');
       filePath = prefs.getString('editor_recent_path');
       fileSize = prefs.getInt('editor_recent_size') ?? 0;
+      trimStart = prefs.getDouble('editor_trim_start') ?? 0;
+      trimEnd = prefs.getDouble('editor_trim_end') ?? 1;
+      splitMarkers
+        ..clear()
+        ..addAll((prefs.getStringList('editor_split_markers') ?? [])
+            .map((value) => int.tryParse(value))
+            .whereType<int>()
+            .map((milliseconds) => Duration(milliseconds: milliseconds)));
       loading = false;
     });
     if (filePath != null) _openPreview(filePath!);
@@ -215,7 +223,13 @@ class _EditorPageState extends State<EditorPage> {
       }
       await prefs.setInt('editor_recent_size', selected.size);
       if (!mounted) return;
+      await prefs.remove('editor_trim_start');
+      await prefs.remove('editor_trim_end');
+      await prefs.remove('editor_split_markers');
       setState(() {
+        trimStart = 0;
+        trimEnd = 1;
+        splitMarkers.clear();
         fileName = selected.name;
         filePath = selected.path;
         fileSize = selected.size;
@@ -234,11 +248,25 @@ class _EditorPageState extends State<EditorPage> {
     await prefs.remove('editor_recent_name');
     await prefs.remove('editor_recent_path');
     await prefs.remove('editor_recent_size');
+    await prefs.remove('editor_trim_start');
+    await prefs.remove('editor_trim_end');
+    await prefs.remove('editor_split_markers');
     final old = player;
     player = null;
     await old?.dispose();
     if (!mounted) return;
     setState(() { fileName = null; filePath = null; fileSize = 0; previewError = false; });
+  }
+
+  Future<void> _saveEditPlan() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble('editor_trim_start', trimStart);
+    await prefs.setDouble('editor_trim_end', trimEnd);
+    await prefs.setStringList(
+      'editor_split_markers',
+      splitMarkers.map((marker) => marker.inMilliseconds.toString()).toList(),
+    );
+    if (mounted) _message(context, 'Timeline plan saved on this device.');
   }
 
   String _timeLabel(Duration value) {
@@ -377,6 +405,15 @@ class _EditorPageState extends State<EditorPage> {
                 label: Text(_timeLabel(marker)),
                 onDeleted: () => setState(() => splitMarkers.remove(marker)),
               )).toList()),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _saveEditPlan,
+                icon: const Icon(Icons.save_outlined),
+                label: const Text('Save timeline plan'),
+              ),
+            ),
             const SizedBox(height: 6),
             const Text('Timeline planning only: trim range and split markers are not yet applied to the source video. Export engine integration is still required.', style: TextStyle(color: _muted, fontSize: 11)),
           ],
