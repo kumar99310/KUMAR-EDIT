@@ -44,6 +44,8 @@ class MainActivity : FlutterActivity() {
                 val musicPath = call.argument<String>("musicPath")
                 val musicVolume = (call.argument<Number>("musicVolume")?.toFloat() ?: 0.8f).coerceIn(0f, 1f)
                 val voiceVolume = (call.argument<Number>("voiceVolume")?.toFloat() ?: 1f).coerceIn(0f, 1f)
+                val fadeInMs = ((call.argument<Number>("fadeInSeconds")?.toFloat() ?: 0f).coerceAtLeast(0f) * 1000f).toLong()
+                val fadeOutMs = ((call.argument<Number>("fadeOutSeconds")?.toFloat() ?: 0f).coerceAtLeast(0f) * 1000f).toLong()
 
                 if (sourcePath.isNullOrBlank() || outputPath.isNullOrBlank() ||
                     startMs == null || endMs == null || startMs < 0 || endMs <= startMs ||
@@ -76,7 +78,11 @@ class MainActivity : FlutterActivity() {
                         override fun getSpeed(timeUs: Long): Float = speed
                         override fun getNextSpeedChangeTimeUs(timeUs: Long): Long = C.TIME_UNSET
                     }
-                    val voiceGain = GainProcessor(DefaultGainProvider.Builder(voiceVolume).build())
+                    val outputDurationUs = (((endMs - startMs).toDouble() / speed.toDouble()) * 1000.0).toLong().coerceAtLeast(1L)
+                    val voiceGainBuilder = DefaultGainProvider.Builder(voiceVolume)
+                    if (fadeInMs > 0L) voiceGainBuilder.addFadeAt(0L, fadeInMs * 1000L, DefaultGainProvider.FADE_IN_LINEAR)
+                    if (fadeOutMs > 0L) voiceGainBuilder.addFadeAt((outputDurationUs - fadeOutMs * 1000L).coerceAtLeast(0L), minOf(fadeOutMs * 1000L, outputDurationUs), DefaultGainProvider.FADE_OUT_LINEAR)
+                    val voiceGain = GainProcessor(voiceGainBuilder.build())
                     val editedItem = EditedMediaItem.Builder(mediaItem)
                         .setSpeed(speedProvider)
                         .setEffects(Effects(listOf(voiceGain), emptyList()))
@@ -117,7 +123,10 @@ class MainActivity : FlutterActivity() {
                             return@setMethodCallHandler
                         }
                         val videoSequence = EditedMediaItemSequence.withAudioAndVideoFrom(listOf(editedItem))
-                        val musicGain = GainProcessor(DefaultGainProvider.Builder(musicVolume).build())
+                        val musicGainBuilder = DefaultGainProvider.Builder(musicVolume)
+                        if (fadeInMs > 0L) musicGainBuilder.addFadeAt(0L, fadeInMs * 1000L, DefaultGainProvider.FADE_IN_LINEAR)
+                        if (fadeOutMs > 0L) musicGainBuilder.addFadeAt((outputDurationUs - fadeOutMs * 1000L).coerceAtLeast(0L), minOf(fadeOutMs * 1000L, outputDurationUs), DefaultGainProvider.FADE_OUT_LINEAR)
+                        val musicGain = GainProcessor(musicGainBuilder.build())
                         val musicItem = EditedMediaItem.Builder(
                             MediaItem.fromUri(Uri.fromFile(musicFile))
                         ).setEffects(Effects(listOf(musicGain), emptyList())).build()
