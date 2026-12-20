@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter/services.dart';
+import 'package:just_audio/just_audio.dart';
 import 'video_controller_stub.dart' if (dart.library.io) 'video_controller_io.dart' as media;
 
 void main() => runApp(const KumarEditApp());
@@ -628,11 +629,24 @@ class _AudioPageState extends State<AudioPage> {
   double fadeIn = 1.0;
   double fadeOut = 1.0;
   bool loading = true;
+  final AudioPlayer audioPlayer = AudioPlayer();
+  String? activeTrack;
+  bool audioPlaying = false;
 
   @override
   void initState() {
     super.initState();
     _loadAudioSettings();
+    audioPlayer.playerStateStream.listen((state) {
+      if (!mounted) return;
+      setState(() => audioPlaying = state.playing);
+    });
+  }
+
+  @override
+  void dispose() {
+    audioPlayer.dispose();
+    super.dispose();
   }
 
   Future<void> _loadAudioSettings() async {
@@ -686,7 +700,28 @@ class _AudioPageState extends State<AudioPage> {
     }
   }
 
+  Future<void> _toggleTrack(String path) async {
+    try {
+      if (activeTrack == path && audioPlaying) {
+        await audioPlayer.pause();
+        return;
+      }
+      if (activeTrack != path) {
+        await audioPlayer.setFilePath(path);
+        if (!mounted) return;
+        setState(() => activeTrack = path);
+      }
+      await audioPlayer.play();
+    } catch (e) {
+      if (mounted) _message(context, 'Could not play this audio file. Check that the file is still available.');
+    }
+  }
+
   Future<void> _removeTrack(String path) async {
+    if (activeTrack == path) {
+      await audioPlayer.stop();
+      if (mounted) setState(() { activeTrack = null; audioPlaying = false; });
+    }
     setState(() => tracks.remove(path));
     await _saveAudioSettings();
   }
@@ -717,7 +752,10 @@ class _AudioPageState extends State<AudioPage> {
             leading: const CircleAvatar(backgroundColor: _panel, child: Icon(Icons.music_note, color: _purple)),
             title: Text(_fileName(path), maxLines: 1, overflow: TextOverflow.ellipsis),
             subtitle: Text(path, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: _muted)),
-            trailing: IconButton(tooltip: 'Remove from library', onPressed: () => _removeTrack(path), icon: const Icon(Icons.delete_outline)),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(tooltip: activeTrack == path && audioPlaying ? 'Pause preview' : 'Play preview', onPressed: () => _toggleTrack(path), icon: Icon(activeTrack == path && audioPlaying ? Icons.pause_circle_filled : Icons.play_circle_fill, color: _purple)),
+              IconButton(tooltip: 'Remove from library', onPressed: () => _removeTrack(path), icon: const Icon(Icons.delete_outline)),
+            ]),
           )),
       ])),
       const SizedBox(height: 16),
