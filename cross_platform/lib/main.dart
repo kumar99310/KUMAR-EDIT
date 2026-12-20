@@ -566,7 +566,7 @@ class _EditorPageState extends State<EditorPage> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Background music'),
-              subtitle: Text(musicTrackPath == null ? 'Select a track in Audio Studio first' : _fileName(musicTrackPath!)),
+              subtitle: Text(musicTrackPath == null ? 'Select a track in Audio Studio first' : musicTrackPath!.split('/').last),
               value: exportMusicEnabled,
               onChanged: (v) => setState(() => exportMusicEnabled = v),
             ),
@@ -584,7 +584,7 @@ class _EditorPageState extends State<EditorPage> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Recorded narration track'),
-              subtitle: Text(recordedVoicePath == null ? 'Record narration in Audio Studio first' : _fileName(recordedVoicePath!)),
+              subtitle: Text(recordedVoicePath == null ? 'Record narration in Audio Studio first' : recordedVoicePath!.split('/').last),
               value: exportRecordedVoiceEnabled,
               onChanged: recordedVoicePath == null ? null : (v) => setState(() => exportRecordedVoiceEnabled = v),
             ),
