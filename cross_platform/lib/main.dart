@@ -363,7 +363,7 @@ class _EditorPageState extends State<EditorPage> {
               min: 0,
               max: 1,
               divisions: 100,
-              values: RangeValues(trimStart.clamp(0, 1), trimEnd.clamp(trimStart, 1)),
+              values: RangeValues(trimStart.clamp(0.0, 1.0).toDouble(), trimEnd.clamp(trimStart, 1.0).toDouble()),
               labels: RangeLabels(
                 _timeLabel(Duration(milliseconds: (player!.value.duration.inMilliseconds * trimStart).round())),
                 _timeLabel(Duration(milliseconds: (player!.value.duration.inMilliseconds * trimEnd).round())),
