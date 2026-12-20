@@ -168,6 +168,8 @@ class _EditorPageState extends State<EditorPage> {
   double previewSpeed = 1.0;
   double exportMusicVolume = 0.8;
   double exportVoiceVolume = 1.0;
+  double exportFadeIn = 1.0;
+  double exportFadeOut = 1.0;
 
   @override
   void initState() {
@@ -192,6 +194,8 @@ class _EditorPageState extends State<EditorPage> {
       musicTrackPath = prefs.getString('audio_selected_music_track');
       exportMusicVolume = prefs.getDouble('audio_music_volume') ?? 0.8;
       exportVoiceVolume = prefs.getDouble('audio_voice_volume') ?? 1.0;
+      exportFadeIn = prefs.getDouble('audio_fade_in_seconds') ?? 1.0;
+      exportFadeOut = prefs.getDouble('audio_fade_out_seconds') ?? 1.0;
       splitMarkers
         ..clear()
         ..addAll((prefs.getStringList('editor_split_markers') ?? [])
@@ -316,6 +320,8 @@ class _EditorPageState extends State<EditorPage> {
           'speed': previewSpeed,
           'musicVolume': exportMusicVolume,
           'voiceVolume': exportVoiceVolume,
+          'fadeInSeconds': exportFadeIn,
+          'fadeOutSeconds': exportFadeOut,
           if (musicTrackPath != null) 'musicPath': musicTrackPath,
         },
       );
