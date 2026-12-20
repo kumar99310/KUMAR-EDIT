@@ -166,6 +166,8 @@ class _EditorPageState extends State<EditorPage> {
   String exportAspect = '9:16 Shorts / Reels';
   String exportFormat = 'MP4';
   double previewSpeed = 1.0;
+  double exportMusicVolume = 0.8;
+  double exportVoiceVolume = 1.0;
 
   @override
   void initState() {
@@ -188,6 +190,8 @@ class _EditorPageState extends State<EditorPage> {
       exportFormat = prefs.getString('editor_export_format') ?? 'MP4';
       previewSpeed = prefs.getDouble('editor_preview_speed') ?? 1.0;
       musicTrackPath = prefs.getString('audio_selected_music_track');
+      exportMusicVolume = prefs.getDouble('audio_music_volume') ?? 0.8;
+      exportVoiceVolume = prefs.getDouble('audio_voice_volume') ?? 1.0;
       splitMarkers
         ..clear()
         ..addAll((prefs.getStringList('editor_split_markers') ?? [])
@@ -310,6 +314,8 @@ class _EditorPageState extends State<EditorPage> {
           'startMs': startMs,
           'endMs': endMs,
           'speed': previewSpeed,
+          'musicVolume': exportMusicVolume,
+          'voiceVolume': exportVoiceVolume,
           if (musicTrackPath != null) 'musicPath': musicTrackPath,
         },
       );
