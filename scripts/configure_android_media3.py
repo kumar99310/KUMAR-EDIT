@@ -42,5 +42,5 @@ if manifest.exists():
     manifest_text = manifest.read_text()
     permission = '<uses-permission android:name="android.permission.RECORD_AUDIO" />'
     if permission not in manifest_text:
-        manifest_text = manifest_text.replace("<application", permission + "\\n    <application", 1)
+        manifest_text = manifest_text.replace("<application", permission + "\n    <application", 1)
         manifest.write_text(manifest_text)
