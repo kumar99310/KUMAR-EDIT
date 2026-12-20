@@ -47,11 +47,16 @@ app.setNotFoundHandler((request, reply) => {
 });
 
 app.setErrorHandler((error, request, reply) => {
-  request.log.error({ err: error }, 'Request failed');
-  const statusCode = error.statusCode && error.statusCode >= 400 ? error.statusCode : 500;
+  // Fastify's error-handler value is treated as unknown under strict TypeScript.
+  const safeError = error instanceof Error ? error : new Error(String(error));
+  const reportedStatus = (safeError as Error & { statusCode?: number }).statusCode;
+  const statusCode =
+    typeof reportedStatus === 'number' && reportedStatus >= 400 ? reportedStatus : 500;
+
+  request.log.error({ err: safeError }, 'Request failed');
   return reply.code(statusCode).send({
     error: statusCode >= 500 ? 'INTERNAL_SERVER_ERROR' : 'REQUEST_ERROR',
-    message: statusCode >= 500 ? 'An unexpected server error occurred.' : error.message,
+    message: statusCode >= 500 ? 'An unexpected server error occurred.' : safeError.message,
     requestId: request.id,
   });
 });
