@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -105,43 +106,51 @@ class DashboardPage extends StatelessWidget {
 
 class CreatePage extends StatefulWidget {
   const CreatePage({super.key});
-  @override
-  State<CreatePage> createState() => _CreatePageState();
+  @override State<CreatePage> createState() => _CreatePageState();
 }
 class _CreatePageState extends State<CreatePage> {
   final prompt = TextEditingController();
-  String format = 'YouTube Shorts';
-  String duration = '60 seconds';
-  String quality = '1080p';
-  String voice = 'Hindi';
-  @override
-  void dispose() { prompt.dispose(); super.dispose(); }
-  @override
-  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(18), children: [
-    const _PageHeading('AI Video Creator', 'Describe your vision and prepare a video project.'),
-    const SizedBox(height: 18),
-    _Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const _FieldLabel('YOUR VIDEO IDEA'),
-      TextField(controller: prompt, minLines: 4, maxLines: 7, decoration: const InputDecoration(hintText: 'Example: A cinematic travel film showing the beauty of India...', border: OutlineInputBorder(), alignLabelWithHint: true)),
-      const SizedBox(height: 16),
-      const _FieldLabel('VIDEO FORMAT'),
-      DropdownButtonFormField<String>(value: format, items: const ['YouTube Shorts', 'YouTube 16:9', 'Instagram Reels', 'Square 1:1', 'Cinematic 21:9'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(), onChanged: (v) => setState(() => format = v!), decoration: const InputDecoration(border: OutlineInputBorder())),
-      const SizedBox(height: 14),
-      Row(children: [Expanded(child: _drop('DURATION', duration, ['30 seconds', '60 seconds', '90 seconds', '3 minutes'], (v) => setState(() => duration = v))), const SizedBox(width: 12), Expanded(child: _drop('QUALITY', quality, ['720p', '1080p', '4K (if supported)'], (v) => setState(() => quality = v)))]),
-      const SizedBox(height: 14),
-      _drop('VOICE LANGUAGE', voice, ['Hindi', 'English', 'No voice'], (v) => setState(() => voice = v)),
-      const SizedBox(height: 18),
-      SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: () => _message(context, prompt.text.trim().isEmpty ? 'Please enter a video idea first.' : 'Project brief prepared. Connect an AI video backend to generate the actual video.'), icon: const Icon(Icons.auto_awesome), label: const Text('Prepare AI video project'))),
-      const SizedBox(height: 8),
-      const Text('This screen prepares your project settings. Actual AI rendering requires a connected generation service.', style: TextStyle(color: _muted, fontSize: 12)),
+  String format = 'YouTube Shorts', duration = '60 seconds', quality = '1080p', voice = 'Hindi', style = 'Cinematic', mood = 'Inspiring';
+  bool captions = true, saving = false;
+  Map<String, dynamic>? draft;
+  @override void dispose() { prompt.dispose(); super.dispose(); }
+  Future<void> _prepare() async {
+    final idea = prompt.text.trim();
+    if (idea.length < 8) { _message(context, 'Please describe your video idea first.'); return; }
+    final scenes = <Map<String, String>>[
+      {'title':'Opening hook','visual':'A striking opening shot introducing: '+idea,'voice':'Open with a short question or bold statement.'},
+      {'title':'Set the scene','visual':'Establish the subject and location with a wide shot, then a medium shot.','voice':'Introduce the topic in simple language.'},
+      {'title':'Main moment','visual':'Use close-ups, detail shots and a smooth tracking movement.','voice':'Explain the most important point or action.'},
+      {'title':'Payoff','visual':'Reveal the result with a cinematic hero shot and supporting cutaways.','voice':'Deliver the central takeaway clearly.'},
+      {'title':'Closing','visual':'Finish with a clean frame for logo, title or call to action.','voice':'Invite viewers to follow, share or take the next step.'},
+    ];
+    setState(() { draft = {'id':DateTime.now().microsecondsSinceEpoch.toString(),'title':idea.length>48?idea.substring(0,48)+'…':idea,'prompt':idea,'format':format,'duration':duration,'quality':quality,'voice':voice,'style':style,'mood':mood,'captions':captions,'scenes':scenes,'script':scenes.map((s)=>s['voice']).join(' '),'createdAt':DateTime.now().toIso8601String()}; });
+  }
+  Future<void> _save() async {
+    if (draft == null || saving) return; setState(()=>saving=true);
+    try { final p=await SharedPreferences.getInstance(); final raw=p.getString('creative_projects_v1'); final list=raw==null?<dynamic>[]:jsonDecode(raw) as List<dynamic>; list.insert(0,draft); await p.setString('creative_projects_v1',jsonEncode(list.take(100).toList())); if(mounted)_message(context,'Storyboard saved in My Projects.'); }
+    catch(_){if(mounted)_message(context,'Could not save project.');} finally {if(mounted)setState(()=>saving=false);}
+  }
+  Widget _drop(String label,String value,List<String> options,ValueChanged<String> changed)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[_FieldLabel(label),DropdownButtonFormField<String>(value:value,isExpanded:true,items:options.map((v)=>DropdownMenuItem(value:v,child:Text(v,overflow:TextOverflow.ellipsis))).toList(),onChanged:(v){if(v!=null)changed(v);},decoration:const InputDecoration(border:OutlineInputBorder(),contentPadding:EdgeInsets.symmetric(horizontal:12,vertical:12)))]);
+  @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(18),children:[
+    const _PageHeading('AI Video Creator','Prepare a complete video brief, narration draft and scene-by-scene storyboard.'),const SizedBox(height:16),
+    _Panel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const _FieldLabel('YOUR VIDEO IDEA'),TextField(controller:prompt,minLines:3,maxLines:6,decoration:const InputDecoration(hintText:'Describe the video you want to create…',border:OutlineInputBorder())),const SizedBox(height:12),
+      _drop('FORMAT',format,['YouTube Shorts','YouTube 16:9','Instagram Reels','Square 1:1','Cinematic 21:9'],(v)=>setState(()=>format=v)),const SizedBox(height:10),
+      Row(children:[Expanded(child:_drop('DURATION',duration,['30 seconds','60 seconds','90 seconds','3 minutes'],(v)=>setState(()=>duration=v))),const SizedBox(width:8),Expanded(child:_drop('QUALITY TARGET',quality,['720p','1080p','1440p','4K (if supported)'],(v)=>setState(()=>quality=v)))]),const SizedBox(height:10),
+      Row(children:[Expanded(child:_drop('VISUAL STYLE',style,['Cinematic','Realistic','Documentary','Travel film','Product advert','Social media'],(v)=>setState(()=>style=v))),const SizedBox(width:8),Expanded(child:_drop('MOOD',mood,['Inspiring','Dramatic','Energetic','Peaceful','Professional','Emotional'],(v)=>setState(()=>mood=v)))]),const SizedBox(height:10),
+      _drop('VOICE LANGUAGE',voice,['Hindi','English','Bengali','No voice'],(v)=>setState(()=>voice=v)),SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Plan subtitles / captions'),value:captions,onChanged:(v)=>setState(()=>captions=v)),
+      SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_prepare,icon:const Icon(Icons.auto_awesome),label:const Text('Create script and storyboard'))),
     ])),
-    const SizedBox(height: 18),
-    const _SectionTitle('SUPPORTED WORKFLOWS', 'Create a plan for any format'),
-    const Wrap(spacing: 8, runSpacing: 8, children: [ _ChipLabel('Text to video'), _ChipLabel('Image to video'), _ChipLabel('Voice-over'), _ChipLabel('Auto captions'), _ChipLabel('Storyboards'), _ChipLabel('Social videos') ]),
+    if(draft!=null)...[const SizedBox(height:14),_Panel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const Text('VIDEO PLAN',style:TextStyle(color:_purple,fontWeight:FontWeight.w900)),const SizedBox(height:6),Text(draft!['title'],style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18)),Text('${draft!['format']} • ${draft!['duration']} • ${draft!['style']} • ${draft!['mood']}',style:const TextStyle(color:_muted,fontSize:11)),const Divider(height:20),
+      const Text('Narration draft',style:TextStyle(fontWeight:FontWeight.bold)),Text(draft!['script']),const Divider(height:20),const Text('Storyboard',style:TextStyle(fontWeight:FontWeight.bold)),
+      ...(draft!['scenes'] as List<dynamic>).map((s)=>ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.movie_filter_outlined,color:_purple),title:Text(s['title'],style:const TextStyle(fontWeight:FontWeight.bold,fontSize:13)),subtitle:Text('${s['visual']}\nVoice: ${s['voice']}',style:const TextStyle(color:_muted,fontSize:11)))),
+      SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:saving?null:_save,icon:const Icon(Icons.save),label:Text(saving?'Saving…':'Save to My Projects'))),
+    ]))],
+    const SizedBox(height:12),const Text('This creates a local script and storyboard draft. Actual AI video, image-to-video and AI voice rendering require a connected AI provider and backend; this screen does not claim to render a video.',style:TextStyle(color:_muted,fontSize:11)),
   ]);
-  Widget _drop(String label, String value, List<String> options, ValueChanged<String> onChanged) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [ _FieldLabel(label), DropdownButtonFormField<String>(value: value, items: options.map((v) => DropdownMenuItem(value: v, child: Text(v, overflow: TextOverflow.ellipsis))).toList(), onChanged: (v) => onChanged(v!), decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12))) ]);
 }
-
 
 class EditorPage extends StatefulWidget {
   const EditorPage({super.key});
@@ -682,18 +691,16 @@ class _EditorPageState extends State<EditorPage> {
   );
 }
 
-class ProjectsPage extends StatelessWidget {
-  const ProjectsPage({super.key});
-  @override
-  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(18), children: [
-    const _PageHeading('My Projects', 'Keep your creative work organised.'),
-    const SizedBox(height: 18),
-    _Panel(child: Column(children: [Icon(Icons.video_library_outlined, size: 52, color: _purple.withValues(alpha: .9)), const SizedBox(height: 12), const Text('Your project library is ready', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)), const SizedBox(height: 6), const Text('New projects will appear here when project storage is connected.', textAlign: TextAlign.center, style: TextStyle(color: _muted)), const SizedBox(height: 14), OutlinedButton.icon(onPressed: () => _message(context, 'Project storage will be connected in a later development stage.'), icon: const Icon(Icons.add), label: const Text('New project'))])),
-    const SizedBox(height: 18),
-    const _SectionTitle('PLANNED PROJECT TOOLS', 'Coming as the editor is developed'),
-    const _StepTile(number: '01', title: 'Drafts', detail: 'Continue unfinished video projects.'),
-    const _StepTile(number: '02', title: 'Recent exports', detail: 'Review rendered video files.'),
-    const _StepTile(number: '03', title: 'Project folders', detail: 'Organise work by channel or client.'),
+class ProjectsPage extends StatefulWidget { const ProjectsPage({super.key}); @override State<ProjectsPage> createState()=>_ProjectsPageState(); }
+class _ProjectsPageState extends State<ProjectsPage> {
+  List<Map<String,dynamic>> items=[]; bool loading=true;
+  @override void initState(){super.initState();_load();}
+  Future<void> _load() async {final p=await SharedPreferences.getInstance();try{final raw=p.getString('creative_projects_v1');items=raw==null?[]:(jsonDecode(raw) as List).whereType<Map>().map((e)=>Map<String,dynamic>.from(e)).toList();}catch(_){items=[];}if(mounted)setState(()=>loading=false);}
+  Future<void> _delete(String id) async {items.removeWhere((e)=>e['id']==id);final p=await SharedPreferences.getInstance();await p.setString('creative_projects_v1',jsonEncode(items));if(mounted)setState(()=>{});}
+  @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(18),children:[const _PageHeading('My Projects','Your saved scripts and storyboards stay on this device.'),const SizedBox(height:16),
+    if(loading) const Center(child:CircularProgressIndicator()) else if(items.isEmpty) _Panel(child:Column(children:[const Icon(Icons.video_library_outlined,size:48,color:_purple),const SizedBox(height:10),const Text('No saved projects yet',style:TextStyle(fontWeight:FontWeight.bold)),const SizedBox(height:6),const Text('Open AI Create, prepare a storyboard and save it here.',textAlign:TextAlign.center,style:TextStyle(color:_muted))]))
+    else ...items.map((p)=>Padding(padding:const EdgeInsets.only(bottom:10),child:_Panel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[const Icon(Icons.movie_creation_outlined,color:_purple),const SizedBox(width:8),Expanded(child:Text(p['title']??'Untitled',style:const TextStyle(fontWeight:FontWeight.bold))),IconButton(onPressed:()=>_delete(p['id']??''),icon:const Icon(Icons.delete_outline))]),Text('${p['format']} • ${p['duration']} • ${p['quality']}',style:const TextStyle(color:_muted,fontSize:11)),const SizedBox(height:6),Text(p['prompt']??''),ExpansionTile(tilePadding:EdgeInsets.zero,title:const Text('View script and storyboard'),children:[Text(p['script']??''),...(p['scenes'] as List? ?? const []).map((s)=>ListTile(title:Text(s['title']??'Scene'),subtitle:Text(s['visual']??'')))])])))),
+    const Text('Cloud sync, team sharing and generated video files require backend storage and account services.',style:TextStyle(color:_muted,fontSize:11)),
   ]);
 }
 
