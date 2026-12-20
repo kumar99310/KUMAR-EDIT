@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() => runApp(const KumarEditApp());
 
@@ -36,7 +38,7 @@ class StudioShell extends StatefulWidget {
 
 class _StudioShellState extends State<StudioShell> {
   int index = 0;
-  final pages = const ['Studio', 'AI Create', 'Projects', 'Audio', 'Settings'];
+  final pages = const ['Studio', 'AI Create', 'Projects', 'Audio', 'Settings', 'Editor'];
   @override
   Widget build(BuildContext context) {
     final page = switch (index) {
@@ -44,6 +46,7 @@ class _StudioShellState extends State<StudioShell> {
       2 => const ProjectsPage(),
       3 => const AudioPage(),
       4 => SettingsPage(mode: widget.mode, onChanged: widget.onModeChanged),
+      5 => const EditorPage(),
       _ => const DashboardPage(),
     };
     return Scaffold(
@@ -58,6 +61,7 @@ class _StudioShellState extends State<StudioShell> {
         NavigationDestination(icon: Icon(Icons.folder_copy_outlined), label: 'Projects'),
         NavigationDestination(icon: Icon(Icons.graphic_eq_rounded), label: 'Audio'),
         NavigationDestination(icon: Icon(Icons.tune_rounded), label: 'Settings'),
+        NavigationDestination(icon: Icon(Icons.movie_edit_outlined), label: 'Editor'),
       ]),
     );
   }
@@ -129,6 +133,147 @@ class _CreatePageState extends State<CreatePage> {
     const Wrap(spacing: 8, runSpacing: 8, children: [ _ChipLabel('Text to video'), _ChipLabel('Image to video'), _ChipLabel('Voice-over'), _ChipLabel('Auto captions'), _ChipLabel('Storyboards'), _ChipLabel('Social videos') ]),
   ]);
   Widget _drop(String label, String value, List<String> options, ValueChanged<String> onChanged) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [ _FieldLabel(label), DropdownButtonFormField<String>(value: value, items: options.map((v) => DropdownMenuItem(value: v, child: Text(v, overflow: TextOverflow.ellipsis))).toList(), onChanged: (v) => onChanged(v!), decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12))) ]);
+}
+
+
+class EditorPage extends StatefulWidget {
+  const EditorPage({super.key});
+  @override
+  State<EditorPage> createState() => _EditorPageState();
+}
+
+class _EditorPageState extends State<EditorPage> {
+  String? fileName;
+  String? filePath;
+  int fileSize = 0;
+  bool loading = true;
+  bool importing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRecent();
+  }
+
+  Future<void> _loadRecent() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      fileName = prefs.getString('editor_recent_name');
+      filePath = prefs.getString('editor_recent_path');
+      fileSize = prefs.getInt('editor_recent_size') ?? 0;
+      loading = false;
+    });
+  }
+
+  Future<void> _importVideo() async {
+    setState(() => importing = true);
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.video,
+        allowMultiple: false,
+      );
+      if (result == null || result.files.isEmpty) return;
+      final selected = result.files.single;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('editor_recent_name', selected.name);
+      if (selected.path != null) {
+        await prefs.setString('editor_recent_path', selected.path!);
+      }
+      await prefs.setInt('editor_recent_size', selected.size);
+      if (!mounted) return;
+      setState(() {
+        fileName = selected.name;
+        filePath = selected.path;
+        fileSize = selected.size;
+      });
+      _message(context, 'Video added to your local editing workspace.');
+    } catch (e) {
+      if (mounted) _message(context, 'Could not import video. Please try another file.');
+    } finally {
+      if (mounted) setState(() => importing = false);
+    }
+  }
+
+  Future<void> _clearRecent() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('editor_recent_name');
+    await prefs.remove('editor_recent_path');
+    await prefs.remove('editor_recent_size');
+    if (!mounted) return;
+    setState(() { fileName = null; filePath = null; fileSize = 0; });
+  }
+
+  String get _sizeLabel {
+    if (fileSize >= 1024 * 1024) return '${(fileSize / (1024 * 1024)).toStringAsFixed(1)} MB';
+    if (fileSize >= 1024) return '${(fileSize / 1024).toStringAsFixed(1)} KB';
+    return '$fileSize bytes';
+  }
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.all(18),
+    children: [
+      const _PageHeading('Video Editor', 'Import a video and prepare your local editing workspace.'),
+      const SizedBox(height: 18),
+      _Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const _FieldLabel('MEDIA SOURCE'),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: _purple.withValues(alpha: .45), style: BorderStyle.solid),
+            color: _purple.withValues(alpha: .06),
+          ),
+          child: Column(children: [
+            const Icon(Icons.video_library_outlined, size: 46, color: _purple),
+            const SizedBox(height: 10),
+            const Text('Import a video from your device', style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 5),
+            const Text('Choose a video file to start your project.', style: TextStyle(color: _muted, fontSize: 12)),
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              onPressed: importing ? null : _importVideo,
+              icon: importing
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.add),
+              label: Text(importing ? 'Importing...' : 'Choose video'),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 16),
+        if (loading)
+          const Center(child: CircularProgressIndicator())
+        else if (fileName != null)
+          Container(
+            padding: const EdgeInsets.all(13),
+            decoration: BoxDecoration(color: _purple.withValues(alpha: .09), borderRadius: BorderRadius.circular(14)),
+            child: Row(children: [
+              const Icon(Icons.movie_rounded, color: _purple, size: 30),
+              const SizedBox(width: 10),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(fileName!, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 3),
+                Text(_sizeLabel, style: const TextStyle(color: _muted, fontSize: 12)),
+                if (filePath == null) const Text('File path unavailable after app restart; re-import to edit.', style: TextStyle(color: _muted, fontSize: 11)),
+              ])),
+              IconButton(tooltip: 'Remove recent file', onPressed: _clearRecent, icon: const Icon(Icons.close)),
+            ]),
+          )
+        else
+          const Text('No video imported yet.', style: TextStyle(color: _muted)),
+      ])),
+      const SizedBox(height: 16),
+      const _SectionTitle('EDITING WORKSPACE', 'Editing engine integration is the next development stage'),
+      const SizedBox(height: 10),
+      const _StepTile(number: '01', title: 'Import media', detail: 'Select a video from your phone.'),
+      const _StepTile(number: '02', title: 'Preview and timeline', detail: 'Video playback and timeline controls are not enabled yet.'),
+      const _StepTile(number: '03', title: 'Export', detail: 'Rendering will be enabled after the native media engine is integrated.'),
+      const SizedBox(height: 8),
+      const Text('Your recent import name and file details are saved locally on this device. The original video is not uploaded.', style: TextStyle(color: _muted, fontSize: 12)),
+    ],
+  );
 }
 
 class ProjectsPage extends StatelessWidget {
