@@ -62,7 +62,7 @@ class _StudioShellState extends State<StudioShell> {
         NavigationDestination(icon: Icon(Icons.folder_copy_outlined), label: 'Projects'),
         NavigationDestination(icon: Icon(Icons.graphic_eq_rounded), label: 'Audio'),
         NavigationDestination(icon: Icon(Icons.tune_rounded), label: 'Settings'),
-        NavigationDestination(icon: Icon(Icons.movie_edit_outlined), label: 'Editor'),
+        NavigationDestination(icon: Icon(Icons.movie_outlined), label: 'Editor'),
       ]),
     );
   }
