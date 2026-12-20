@@ -11,6 +11,7 @@ import androidx.media3.common.audio.SpeedProvider
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
@@ -27,7 +28,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
-                if (call.method != "exportTrimmedVideo") {
+                if (call.method != "exportTrimmedVideo" && call.method != "exportVideoWithMusic") {
                     result.notImplemented()
                     return@setMethodCallHandler
                 }
@@ -37,6 +38,7 @@ class MainActivity : FlutterActivity() {
                 val startMs = call.argument<Number>("startMs")?.toLong()
                 val endMs = call.argument<Number>("endMs")?.toLong()
                 val speed = call.argument<Number>("speed")?.toFloat() ?: 1f
+                val musicPath = call.argument<String>("musicPath")
 
                 if (sourcePath.isNullOrBlank() || outputPath.isNullOrBlank() ||
                     startMs == null || endMs == null || startMs < 0 || endMs <= startMs ||
@@ -101,7 +103,24 @@ class MainActivity : FlutterActivity() {
                             }
                         })
                         .build()
-                    transformer.start(editedItem, output.absolutePath)
+                    if (call.method == "exportVideoWithMusic" && !musicPath.isNullOrBlank()) {
+                        val musicFile = File(musicPath)
+                        if (!musicFile.isFile || !musicFile.canRead()) {
+                            result.error("MUSIC_UNAVAILABLE", "The selected background music file cannot be read.", null)
+                            return@setMethodCallHandler
+                        }
+                        val videoSequence = EditedMediaItemSequence.withAudioAndVideoFrom(listOf(editedItem))
+                        val musicItem = EditedMediaItem.Builder(
+                            MediaItem.fromUri(Uri.fromFile(musicFile))
+                        ).build()
+                        val musicSequence = EditedMediaItemSequence.withAudioFrom(listOf(musicItem))
+                            .buildUpon()
+                            .setIsLooping(true)
+                            .build()
+                        transformer.start(Composition.Builder(videoSequence, musicSequence).build(), output.absolutePath)
+                    } else {
+                        transformer.start(editedItem, output.absolutePath)
+                    }
                 } catch (exception: Exception) {
                     result.error("EXPORT_START_FAILED", exception.message ?: "Could not start video export.", null)
                 }
