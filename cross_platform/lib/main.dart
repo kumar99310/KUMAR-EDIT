@@ -152,6 +152,9 @@ class _EditorPageState extends State<EditorPage> {
   bool importing = false;
   VideoPlayerController? player;
   bool previewError = false;
+  double trimStart = 0;
+  double trimEnd = 1;
+  final List<Duration> splitMarkers = [];
 
   @override
   void initState() {
@@ -174,6 +177,9 @@ class _EditorPageState extends State<EditorPage> {
   Future<void> _openPreview(String path) async {
     final old = player;
     player = null;
+    trimStart = 0;
+    trimEnd = 1;
+    splitMarkers.clear();
     await old?.dispose();
     if (!mounted) return;
     setState(() => previewError = false);
@@ -321,6 +327,59 @@ class _EditorPageState extends State<EditorPage> {
             const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator()))
           else
             const SizedBox.shrink(),
+          if (player != null && player!.value.isInitialized) ...[
+            const SizedBox(height: 14),
+            const _FieldLabel('TIMELINE • TRIM RANGE'),
+            Text('Select the portion you want to keep', style: TextStyle(color: _muted, fontSize: 12)),
+            RangeSlider(
+              min: 0,
+              max: 1,
+              divisions: 100,
+              values: RangeValues(trimStart.clamp(0, 1), trimEnd.clamp(trimStart, 1)),
+              labels: RangeLabels(
+                _timeLabel(Duration(milliseconds: (player!.value.duration.inMilliseconds * trimStart).round())),
+                _timeLabel(Duration(milliseconds: (player!.value.duration.inMilliseconds * trimEnd).round())),
+              ),
+              onChanged: (range) => setState(() { trimStart = range.start; trimEnd = range.end; }),
+            ),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Text('IN  ${_timeLabel(Duration(milliseconds: (player!.value.duration.inMilliseconds * trimStart).round()))}', style: const TextStyle(color: _muted, fontSize: 11)),
+              Text('OUT  ${_timeLabel(Duration(milliseconds: (player!.value.duration.inMilliseconds * trimEnd).round()))}', style: const TextStyle(color: _muted, fontSize: 11)),
+            ]),
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(child: OutlinedButton.icon(
+                onPressed: () {
+                  final position = player!.value.position;
+                  if (position <= Duration.zero || position >= player!.value.duration) {
+                    _message(context, 'Play the video and pause at the point where you want a split.');
+                    return;
+                  }
+                  setState(() {
+                    if (!splitMarkers.contains(position)) {
+                      splitMarkers.add(position);
+                      splitMarkers.sort((a, b) => a.compareTo(b));
+                    }
+                  });
+                },
+                icon: const Icon(Icons.content_cut),
+                label: const Text('Add split point'),
+              )),
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: 'Clear split points',
+                onPressed: splitMarkers.isEmpty ? null : () => setState(() => splitMarkers.clear()),
+                icon: const Icon(Icons.delete_outline),
+              ),
+            ]),
+            if (splitMarkers.isNotEmpty)
+              Wrap(spacing: 6, runSpacing: 4, children: splitMarkers.map((marker) => Chip(
+                label: Text(_timeLabel(marker)),
+                onDeleted: () => setState(() => splitMarkers.remove(marker)),
+              )).toList()),
+            const SizedBox(height: 6),
+            const Text('Timeline planning only: trim range and split markers are not yet applied to the source video. Export engine integration is still required.', style: TextStyle(color: _muted, fontSize: 11)),
+          ],
           const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.all(13),
