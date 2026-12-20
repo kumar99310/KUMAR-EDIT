@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
+import 'video_controller_stub.dart' if (dart.library.io) 'video_controller_io.dart' as media;
 
 void main() => runApp(const KumarEditApp());
 
@@ -177,7 +178,7 @@ class _EditorPageState extends State<EditorPage> {
     if (!mounted) return;
     setState(() => previewError = false);
     try {
-      final next = VideoPlayerController.networkUrl(Uri.file(path));
+      final next = media.createVideoController(path);
       await next.initialize();
       if (!mounted) { await next.dispose(); return; }
       setState(() => player = next);
@@ -234,6 +235,13 @@ class _EditorPageState extends State<EditorPage> {
     setState(() { fileName = null; filePath = null; fileSize = 0; previewError = false; });
   }
 
+  String _timeLabel(Duration value) {
+    final minutes = value.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final seconds = value.inSeconds.remainder(60).toString().padLeft(2, '0');
+    final hours = value.inHours;
+    return hours > 0 ? '$hours:$minutes:$seconds' : '$minutes:$seconds';
+  }
+
   String get _sizeLabel {
     if (fileSize >= 1024 * 1024) return '${(fileSize / (1024 * 1024)).toStringAsFixed(1)} MB';
     if (fileSize >= 1024) return '${(fileSize / 1024).toStringAsFixed(1)} KB';
@@ -278,7 +286,35 @@ class _EditorPageState extends State<EditorPage> {
         else if (fileName != null)
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (player != null && player!.value.isInitialized)
-            AspectRatio(aspectRatio: player!.value.aspectRatio > 0 ? player!.value.aspectRatio : 16 / 9, child: ClipRRect(borderRadius: BorderRadius.circular(14), child: Stack(alignment: Alignment.center, children: [VideoPlayer(player!), Container(color: Colors.black26), IconButton.filled(onPressed: () { setState(() { player!.value.isPlaying ? player!.pause() : player!.play(); }); }, icon: Icon(player!.value.isPlaying ? Icons.pause : Icons.play_arrow, size: 34))])))
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              AspectRatio(aspectRatio: player!.value.aspectRatio > 0 ? player!.value.aspectRatio : 16 / 9, child: ClipRRect(borderRadius: BorderRadius.circular(14), child: VideoPlayer(player!))),
+              const SizedBox(height: 8),
+              ValueListenableBuilder<VideoPlayerValue>(
+                valueListenable: player!,
+                builder: (context, value, child) {
+                  final totalMs = value.duration.inMilliseconds;
+                  final currentMs = value.position.inMilliseconds.clamp(0, totalMs > 0 ? totalMs : 1);
+                  return Column(children: [
+                    Slider(
+                      min: 0,
+                      max: totalMs > 0 ? totalMs.toDouble() : 1,
+                      value: currentMs.toDouble(),
+                      onChanged: totalMs <= 0 ? null : (v) => player!.seekTo(Duration(milliseconds: v.round())),
+                    ),
+                    Row(children: [
+                      IconButton(
+                        tooltip: value.isPlaying ? 'Pause' : 'Play',
+                        onPressed: () => value.isPlaying ? player!.pause() : player!.play(),
+                        icon: Icon(value.isPlaying ? Icons.pause_circle_filled : Icons.play_circle_fill, size: 32, color: _purple),
+                      ),
+                      Text(_timeLabel(value.position), style: const TextStyle(fontSize: 12, color: _muted)),
+                      const Spacer(),
+                      Text(_timeLabel(value.duration), style: const TextStyle(fontSize: 12, color: _muted)),
+                    ]),
+                  ]);
+                },
+              ),
+            ])
           else if (previewError)
             const Padding(padding: EdgeInsets.all(12), child: Text('Preview could not be opened. Re-import the video or check its format.', style: TextStyle(color: _muted)))
           else if (filePath != null)
@@ -309,7 +345,7 @@ class _EditorPageState extends State<EditorPage> {
       const _SectionTitle('EDITING WORKSPACE', 'Editing engine integration is the next development stage'),
       const SizedBox(height: 10),
       const _StepTile(number: '01', title: 'Import media', detail: 'Select a video from your phone.'),
-      const _StepTile(number: '02', title: 'Preview', detail: 'Play and pause the imported video above. Timeline editing is next.'),
+      const _StepTile(number: '02', title: 'Preview and seek', detail: 'Play, pause, and move through the video using the seek bar.'),
       const _StepTile(number: '03', title: 'Export', detail: 'Rendering will be enabled after the native media engine is integrated.'),
       const SizedBox(height: 8),
       const Text('Your recent import name and file details are saved locally on this device. The original video is not uploaded.', style: TextStyle(color: _muted, fontSize: 12)),
