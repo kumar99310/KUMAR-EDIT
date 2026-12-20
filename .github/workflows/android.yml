@@ -47,13 +47,29 @@ jobs:
       - name: Configure Android Media3 video export
         run: python3 scripts/configure_android_media3.py
 
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('cross_platform/android/**/*.gradle*', 'cross_platform/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
       - name: Install Flutter dependencies
         working-directory: cross_platform
         run: flutter pub get
 
       - name: Build Flutter Testing APK
         working-directory: cross_platform
-        run: flutter build apk --debug --target-platform android-arm64
+        run: |
+          for attempt in 1 2 3; do
+            flutter build apk --debug --target-platform android-arm64 && exit 0
+            echo "Gradle build attempt $attempt failed; retrying after a short wait."
+            sleep 30
+          done
+          exit 1
 
       - name: Upload Flutter Testing APK
         uses: actions/upload-artifact@v4
