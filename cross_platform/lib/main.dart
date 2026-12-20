@@ -172,6 +172,8 @@ class _EditorPageState extends State<EditorPage> {
   double exportVoiceVolume = 1.0;
   double exportFadeIn = 1.0;
   double exportFadeOut = 1.0;
+  bool exportVideoAudioEnabled = true;
+  bool exportMusicEnabled = true;
 
   @override
   void initState() {
@@ -198,6 +200,8 @@ class _EditorPageState extends State<EditorPage> {
       exportVoiceVolume = prefs.getDouble('audio_voice_volume') ?? 1.0;
       exportFadeIn = prefs.getDouble('audio_fade_in_seconds') ?? 1.0;
       exportFadeOut = prefs.getDouble('audio_fade_out_seconds') ?? 1.0;
+      exportVideoAudioEnabled = prefs.getBool('audio_lane_video_enabled') ?? true;
+      exportMusicEnabled = prefs.getBool('audio_lane_music_enabled') ?? true;
       splitMarkers
         ..clear()
         ..addAll((prefs.getStringList('editor_split_markers') ?? [])
@@ -312,8 +316,9 @@ class _EditorPageState extends State<EditorPage> {
     try {
       final directory = await getApplicationDocumentsDirectory();
       final outputPath = '${directory.path}/KUMAR_EDIT_${DateTime.now().millisecondsSinceEpoch}.mp4';
+      final includeMusic = musicTrackPath != null && exportMusicEnabled;
       final result = await const MethodChannel('kumar_edit/media_export').invokeMethod<String>(
-        musicTrackPath == null ? 'exportTrimmedVideo' : 'exportVideoWithMusic',
+        includeMusic ? 'exportVideoWithMusic' : 'exportTrimmedVideo',
         {
           'sourcePath': filePath,
           'outputPath': outputPath,
@@ -321,15 +326,15 @@ class _EditorPageState extends State<EditorPage> {
           'endMs': endMs,
           'speed': previewSpeed,
           'musicVolume': exportMusicVolume,
-          'voiceVolume': exportVoiceVolume,
+          'voiceVolume': exportVideoAudioEnabled ? exportVoiceVolume : 0.0,
           'fadeInSeconds': exportFadeIn,
           'fadeOutSeconds': exportFadeOut,
-          if (musicTrackPath != null) 'musicPath': musicTrackPath,
+          if (includeMusic) 'musicPath': musicTrackPath,
         },
       );
       if (!mounted) return;
       setState(() => exportResultPath = result ?? outputPath);
-      _message(context, musicTrackPath == null ? 'Trimmed MP4 saved. Check Movies > KUMAR EDIT on your phone.' : 'Video with background music exported. Check Movies > KUMAR EDIT.');
+      _message(context, includeMusic ? 'Video with background music exported. Check Movies > KUMAR EDIT.' : 'Video exported. Check Movies > KUMAR EDIT.');
     } on PlatformException catch (e) {
       if (mounted) _message(context, 'Export failed: ${e.message ?? 'Please try another video.'}');
     } on MissingPluginException {
