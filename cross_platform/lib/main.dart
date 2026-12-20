@@ -306,6 +306,7 @@ class _EditorPageState extends State<EditorPage> {
           'outputPath': outputPath,
           'startMs': startMs,
           'endMs': endMs,
+          'speed': previewSpeed,
         },
       );
       if (!mounted) return;
@@ -441,7 +442,7 @@ class _EditorPageState extends State<EditorPage> {
               },
             ),
             const SizedBox(height: 6),
-            const Text('Playback speed changes the preview only. Export speed rendering will be connected to the native engine in a later step.', style: TextStyle(color: _muted, fontSize: 11)),
+            const Text('Selected playback speed is applied to the exported MP4 as well as the preview.', style: TextStyle(color: _muted, fontSize: 11)),
             const SizedBox(height: 14),
             const _FieldLabel('TIMELINE • TRIM RANGE'),
             Text('Select the portion you want to keep', style: TextStyle(color: _muted, fontSize: 12)),
@@ -501,7 +502,7 @@ class _EditorPageState extends State<EditorPage> {
               ),
             ),
             const SizedBox(height: 6),
-            const Text('Trim range can be exported as an MP4 on Android. Split markers are saved as an edit plan and are not yet rendered as separate clips.', style: TextStyle(color: _muted, fontSize: 11)),
+            const Text('Trim range and selected speed can be exported as an MP4 on Android. Split markers are saved as an edit plan and are not yet rendered as separate clips.', style: TextStyle(color: _muted, fontSize: 11)),
             const SizedBox(height: 16),
             const Divider(),
             const SizedBox(height: 8),
