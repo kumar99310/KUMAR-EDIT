@@ -660,6 +660,7 @@ class _AudioPageState extends State<AudioPage> {
       fadeOut = prefs.getDouble(_fadeOutKey) ?? 1.0;
       loading = false;
     });
+    await audioPlayer.setVolume(musicVolume);
   }
 
   Future<void> _saveAudioSettings() async {
@@ -708,6 +709,7 @@ class _AudioPageState extends State<AudioPage> {
       }
       if (activeTrack != path) {
         await audioPlayer.setFilePath(path);
+        await audioPlayer.setVolume(musicVolume);
         if (!mounted) return;
         setState(() => activeTrack = path);
       }
@@ -765,9 +767,10 @@ class _AudioPageState extends State<AudioPage> {
         const Text('Save preferred levels and fade durations for the next mixing stage.', style: TextStyle(color: _muted, fontSize: 12)),
         const SizedBox(height: 16),
         Text('Music volume · ${(musicVolume * 100).round()}%'),
-        Slider(value: musicVolume, onChanged: (v) => setState(() => musicVolume = v), onChangeEnd: (_) => _saveAudioSettings()),
+        Slider(value: musicVolume, onChanged: (v) { setState(() => musicVolume = v); audioPlayer.setVolume(v); }, onChangeEnd: (_) => _saveAudioSettings()),
         Text('Voice volume · ${(voiceVolume * 100).round()}%'),
         Slider(value: voiceVolume, onChanged: (v) => setState(() => voiceVolume = v), onChangeEnd: (_) => _saveAudioSettings()),
+        const Text('Voice level is saved as a mix preference; voice-track playback is not connected yet.', style: TextStyle(color: _muted, fontSize: 11)),
         Text('Fade in · ${fadeIn.toStringAsFixed(1)} sec'),
         Slider(min: 0, max: 5, divisions: 10, value: fadeIn, onChanged: (v) => setState(() => fadeIn = v), onChangeEnd: (_) => _saveAudioSettings()),
         Text('Fade out · ${fadeOut.toStringAsFixed(1)} sec'),
