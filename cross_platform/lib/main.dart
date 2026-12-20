@@ -5,6 +5,7 @@ import 'package:video_player/video_player.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:record/record.dart';
 import 'video_controller_stub.dart' if (dart.library.io) 'video_controller_io.dart' as media;
 
 void main() => runApp(const KumarEditApp());
@@ -647,6 +648,9 @@ class _AudioPageState extends State<AudioPage> {
   final AudioPlayer audioPlayer = AudioPlayer();
   String? activeTrack;
   bool audioPlaying = false;
+  final AudioRecorder voiceRecorder = AudioRecorder();
+  bool isRecordingVoice = false;
+  String? recordedVoicePath;
 
   @override
   void initState() {
@@ -661,6 +665,7 @@ class _AudioPageState extends State<AudioPage> {
   @override
   void dispose() {
     audioPlayer.dispose();
+    voiceRecorder.dispose();
     super.dispose();
   }
 
@@ -673,6 +678,7 @@ class _AudioPageState extends State<AudioPage> {
       voiceVolume = prefs.getDouble(_voiceVolumeKey) ?? 1.0;
       fadeIn = prefs.getDouble(_fadeInKey) ?? 1.0;
       fadeOut = prefs.getDouble(_fadeOutKey) ?? 1.0;
+      recordedVoicePath = prefs.getString('audio_recorded_voice_path');
       loading = false;
     });
     await audioPlayer.setVolume(musicVolume);
@@ -685,6 +691,74 @@ class _AudioPageState extends State<AudioPage> {
     await prefs.setDouble(_voiceVolumeKey, voiceVolume);
     await prefs.setDouble(_fadeInKey, fadeIn);
     await prefs.setDouble(_fadeOutKey, fadeOut);
+  }
+
+  Future<void> _startVoiceRecording() async {
+    try {
+      if (!await voiceRecorder.hasPermission()) {
+        if (mounted) _message(context, 'Microphone permission is required to record voice.');
+        return;
+      }
+      final directory = await getApplicationDocumentsDirectory();
+      final path = '${directory.path}/voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      await voiceRecorder.start(
+        const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 128000, sampleRate: 44100),
+        path: path,
+      );
+      if (mounted) setState(() => isRecordingVoice = true);
+    } catch (e) {
+      if (mounted) _message(context, 'Could not start voice recording: $e');
+    }
+  }
+
+  Future<void> _stopVoiceRecording() async {
+    try {
+      final path = await voiceRecorder.stop();
+      if (path == null || path.isEmpty) {
+        if (mounted) _message(context, 'No recording file was created.');
+        return;
+      }
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('audio_recorded_voice_path', path);
+      if (!mounted) return;
+      setState(() {
+        isRecordingVoice = false;
+        recordedVoicePath = path;
+      });
+      _message(context, 'Voice recording saved on this device.');
+    } catch (e) {
+      if (mounted) _message(context, 'Could not save voice recording: $e');
+    }
+  }
+
+  Future<void> _playRecordedVoice() async {
+    final path = recordedVoicePath;
+    if (path == null) return;
+    try {
+      await audioPlayer.setFilePath(path);
+      await audioPlayer.setVolume(voiceVolume);
+      await audioPlayer.play();
+      if (mounted) setState(() => activeTrack = null);
+    } catch (e) {
+      if (mounted) _message(context, 'Could not play the saved voice recording.');
+    }
+  }
+
+  Future<void> _deleteRecordedVoice() async {
+    final path = recordedVoicePath;
+    if (path == null) return;
+    await audioPlayer.stop();
+    try {
+      final file = File(path);
+      if (await file.exists()) await file.delete();
+    } catch (_) {}
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('audio_recorded_voice_path');
+    if (mounted) setState(() {
+      recordedVoicePath = null;
+      isRecordingVoice = false;
+      audioPlaying = false;
+    });
   }
 
   Future<void> _importAudio() async {
@@ -836,7 +910,29 @@ class _AudioPageState extends State<AudioPage> {
         Slider(min: 0, max: 5, divisions: 10, value: fadeOut, onChanged: (v) => setState(() => fadeOut = v), onChangeEnd: (_) => _saveAudioSettings()),
       ])),
       const SizedBox(height: 14),
-      const _ToolCard(icon: Icons.mic_none_rounded, title: 'Voice recording', detail: 'Native voice recording is a separate integration still to be added.', tag: 'PLANNED'),
+      _Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Voice Recording Studio', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 5),
+        const Text('Record a narration with your phone microphone and save it locally.', style: TextStyle(color: _muted, fontSize: 12)),
+        const SizedBox(height: 12),
+        if (isRecordingVoice)
+          FilledButton.icon(onPressed: _stopVoiceRecording, icon: const Icon(Icons.stop_circle_outlined), label: const Text('Stop and save recording'))
+        else
+          FilledButton.icon(onPressed: _startVoiceRecording, icon: const Icon(Icons.mic), label: const Text('Start voice recording')),
+        if (isRecordingVoice)
+          const Padding(padding: EdgeInsets.only(top: 8), child: Row(children: [Icon(Icons.fiber_manual_record, color: Colors.red, size: 14), SizedBox(width: 6), Text('Recording…', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold))])),
+        if (recordedVoicePath != null) ...[
+          const Divider(height: 24),
+          const Text('Saved narration', style: TextStyle(fontWeight: FontWeight.bold)),
+          Text(_fileName(recordedVoicePath!), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 12)),
+          Row(children: [
+            IconButton(tooltip: 'Play saved voice', onPressed: _playRecordedVoice, icon: const Icon(Icons.play_circle_fill, color: _purple)),
+            IconButton(tooltip: 'Delete recording', onPressed: _deleteRecordedVoice, icon: const Icon(Icons.delete_outline)),
+          ]),
+          const Text('Recording is saved on this phone. Adding it as a separate timeline layer is a later step.', style: TextStyle(color: _muted, fontSize: 11)),
+        ],
+      ])),
+
       const _ToolCard(icon: Icons.subtitles_rounded, title: 'Captions', detail: 'Timed subtitle editing and automatic transcription are still in development.', tag: 'PLANNED'),
     ],
   );
