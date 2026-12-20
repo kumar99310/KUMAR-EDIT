@@ -760,6 +760,42 @@ class _AudioPageState extends State<AudioPage> {
             ]),
           )),
       ])),
+      if (activeTrack != null)
+        _Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Now playing', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 6),
+          Text(_fileName(activeTrack!), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 12)),
+          StreamBuilder<Duration>(
+            stream: audioPlayer.positionStream,
+            builder: (context, positionSnapshot) {
+              final position = positionSnapshot.data ?? Duration.zero;
+              return StreamBuilder<Duration?>(
+                stream: audioPlayer.durationStream,
+                builder: (context, durationSnapshot) {
+                  final duration = durationSnapshot.data ?? Duration.zero;
+                  final maxMs = duration.inMilliseconds > 0 ? duration.inMilliseconds : 1;
+                  final value = position.inMilliseconds.clamp(0, maxMs).toDouble();
+                  String label(Duration d) => '${d.inMinutes.remainder(60).toString().padLeft(2, '0')}:${d.inSeconds.remainder(60).toString().padLeft(2, '0')}';
+                  return Column(children: [
+                    Slider(
+                      min: 0, max: maxMs.toDouble(), value: value,
+                      onChanged: duration == Duration.zero ? null : (v) => audioPlayer.seek(Duration(milliseconds: v.round())),
+                    ),
+                    Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                      Text(label(position), style: const TextStyle(color: _muted, fontSize: 11)),
+                      Text(label(duration), style: const TextStyle(color: _muted, fontSize: 11)),
+                    ]),
+                  ]);
+                },
+              );
+            },
+          ),
+          Row(children: [
+            IconButton.filledTonal(onPressed: audioPlaying ? () => audioPlayer.pause() : () => audioPlayer.play(), icon: Icon(audioPlaying ? Icons.pause : Icons.play_arrow)),
+            const SizedBox(width: 8),
+            OutlinedButton.icon(onPressed: () async { await audioPlayer.stop(); if (mounted) setState(() { activeTrack = null; audioPlaying = false; }); }, icon: const Icon(Icons.stop), label: const Text('Stop')),
+          ]),
+        ])),
       const SizedBox(height: 16),
       _Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Mix preparation', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
