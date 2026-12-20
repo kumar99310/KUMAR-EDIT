@@ -1,117 +1,231 @@
 import 'package:flutter/material.dart';
 
-void main() {
-  runApp(const KumarEditApp());
-}
+void main() => runApp(const KumarEditApp());
 
-class KumarEditApp extends StatelessWidget {
+const _bg = Color(0xFF0B0A13);
+const _panel = Color(0xFF171426);
+const _purple = Color(0xFF9B7BFF);
+const _muted = Color(0xFFAAA5BC);
+
+class KumarEditApp extends StatefulWidget {
   const KumarEditApp({super.key});
-
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'KUMAR EDIT',
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.deepPurple,
-          brightness: Brightness.dark,
-        ),
-        scaffoldBackgroundColor: const Color(0xFF101018),
-      ),
-      home: const HomeScreen(),
-    );
-  }
+  State<KumarEditApp> createState() => _KumarEditAppState();
 }
 
-class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
+class _KumarEditAppState extends State<KumarEditApp> {
+  ThemeMode mode = ThemeMode.dark;
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    debugShowCheckedModeBanner: false,
+    title: 'KUMAR EDIT',
+    themeMode: mode,
+    theme: ThemeData(useMaterial3: true, colorScheme: ColorScheme.fromSeed(seedColor: _purple), scaffoldBackgroundColor: const Color(0xFFF5F3FA)),
+    darkTheme: ThemeData(useMaterial3: true, brightness: Brightness.dark, colorScheme: ColorScheme.fromSeed(seedColor: _purple, brightness: Brightness.dark), scaffoldBackgroundColor: _bg, cardColor: _panel),
+    home: StudioShell(mode: mode, onModeChanged: (v) => setState(() => mode = v)),
+  );
+}
 
+class StudioShell extends StatefulWidget {
+  final ThemeMode mode;
+  final ValueChanged<ThemeMode> onModeChanged;
+  const StudioShell({super.key, required this.mode, required this.onModeChanged});
+  @override
+  State<StudioShell> createState() => _StudioShellState();
+}
+
+class _StudioShellState extends State<StudioShell> {
+  int index = 0;
+  final pages = const ['Studio', 'AI Create', 'Projects', 'Audio', 'Settings'];
   @override
   Widget build(BuildContext context) {
+    final page = switch (index) {
+      1 => const CreatePage(),
+      2 => const ProjectsPage(),
+      3 => const AudioPage(),
+      4 => SettingsPage(mode: widget.mode, onChanged: widget.onModeChanged),
+      _ => const DashboardPage(),
+    };
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'KUMAR EDIT',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: const Color(0xFF191326),
+        title: Row(children: [Container(width: 34, height: 34, decoration: BoxDecoration(gradient: const LinearGradient(colors: [_purple, Color(0xFF5B3CC4)]), borderRadius: BorderRadius.circular(11)), child: const Icon(Icons.movie_filter_rounded, color: Colors.white, size: 20)), const SizedBox(width: 10), const Text('KUMAR EDIT', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.1))]),
+        actions: [IconButton(tooltip: 'Notifications', onPressed: () => _message(context, 'You are all caught up.'), icon: const Icon(Icons.notifications_none_rounded)), const SizedBox(width: 6)],
       ),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(
-                Icons.movie_creation,
-                size: 80,
-                color: Colors.deepPurpleAccent,
-              ),
-              const SizedBox(height: 20),
-              const Text(
-                'AI VIDEO STUDIO',
-                style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                ),
-              ),
-              const SizedBox(height: 10),
-              const Text(
-                'CREATE • EDIT • PRODUCE • PUBLISH',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white70),
-              ),
-              const SizedBox(height: 32),
-              _menuButton(
-                context,
-                Icons.auto_awesome,
-                'AI Video Generator',
-              ),
-              _menuButton(
-                context,
-                Icons.video_settings,
-                'Manual Video Editor',
-              ),
-              _menuButton(
-                context,
-                Icons.folder_open,
-                'My Projects',
-              ),
-              _menuButton(
-                context,
-                Icons.music_note,
-                'Audio Studio',
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _menuButton(
-    BuildContext context,
-    IconData icon,
-    String label,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: SizedBox(
-        width: double.infinity,
-        height: 52,
-        child: OutlinedButton.icon(
-          onPressed: () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('$label module is not ready yet')),
-            );
-          },
-          icon: Icon(icon),
-          label: Text(label),
-        ),
-      ),
+      body: SafeArea(child: page),
+      bottomNavigationBar: NavigationBar(selectedIndex: index, onDestinationSelected: (v) => setState(() => index = v), destinations: const [
+        NavigationDestination(icon: Icon(Icons.grid_view_rounded), label: 'Studio'),
+        NavigationDestination(icon: Icon(Icons.auto_awesome), label: 'AI Create'),
+        NavigationDestination(icon: Icon(Icons.folder_copy_outlined), label: 'Projects'),
+        NavigationDestination(icon: Icon(Icons.graphic_eq_rounded), label: 'Audio'),
+        NavigationDestination(icon: Icon(Icons.tune_rounded), label: 'Settings'),
+      ]),
     );
   }
 }
+
+class DashboardPage extends StatelessWidget {
+  const DashboardPage({super.key});
+  @override
+  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 28), children: [
+    Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(borderRadius: BorderRadius.circular(26), gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF35205F), Color(0xFF171329), Color(0xFF11101A)]), border: Border.all(color: _purple.withValues(alpha: .35))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('YOUR CREATIVE SPACE', style: TextStyle(color: Color(0xFFD4C6FF), fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 2)),
+      const SizedBox(height: 14),
+      const Text('Your ideas.\nYour next masterpiece.', style: TextStyle(fontSize: 29, height: 1.13, fontWeight: FontWeight.w900)),
+      const SizedBox(height: 10),
+      const Text('Create, edit and produce videos in one studio.', style: TextStyle(color: Colors.white70)),
+      const SizedBox(height: 20),
+      FilledButton.icon(onPressed: () => _message(context, 'Open AI Create from the bottom navigation.'), icon: const Icon(Icons.auto_awesome), label: const Text('Start creating')),
+    ]),
+    const SizedBox(height: 24),
+    const _SectionTitle('YOUR WORKSPACE', 'Choose a tool to get started'),
+    const SizedBox(height: 12),
+    const _ToolCard(icon: Icons.auto_awesome, title: 'AI Video Generator', detail: 'Turn prompts and images into video concepts.', tag: 'AI STUDIO'),
+    const _ToolCard(icon: Icons.video_settings_rounded, title: 'Manual Video Editor', detail: 'Plan a timeline with professional editing tools.', tag: 'EDITOR'),
+    const _ToolCard(icon: Icons.folder_copy_outlined, title: 'My Projects', detail: 'Your creative work, drafts and exports.', tag: 'LIBRARY'),
+    const _ToolCard(icon: Icons.graphic_eq_rounded, title: 'Audio Studio', detail: 'Voice, music and sound workflow.', tag: 'SOUND'),
+    const SizedBox(height: 18),
+    const _SectionTitle('QUICK START', 'A simple creative workflow'),
+    const SizedBox(height: 12),
+    const _StepTile(number: '01', title: 'Describe your idea', detail: 'Write a prompt or choose your images.'),
+    const _StepTile(number: '02', title: 'Build your scenes', detail: 'Plan visuals, narration and captions.'),
+    const _StepTile(number: '03', title: 'Edit and export', detail: 'Review your work before rendering.'),
+  ]);
+}
+
+class CreatePage extends StatefulWidget {
+  const CreatePage({super.key});
+  @override
+  State<CreatePage> createState() => _CreatePageState();
+}
+class _CreatePageState extends State<CreatePage> {
+  final prompt = TextEditingController();
+  String format = 'YouTube Shorts';
+  String duration = '60 seconds';
+  String quality = '1080p';
+  String voice = 'Hindi';
+  @override
+  void dispose() { prompt.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(18), children: [
+    const _PageHeading('AI Video Creator', 'Describe your vision and prepare a video project.'),
+    const SizedBox(height: 18),
+    _Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const _FieldLabel('YOUR VIDEO IDEA'),
+      TextField(controller: prompt, minLines: 4, maxLines: 7, decoration: const InputDecoration(hintText: 'Example: A cinematic travel film showing the beauty of India...', border: OutlineInputBorder(), alignLabelWithHint: true)),
+      const SizedBox(height: 16),
+      const _FieldLabel('VIDEO FORMAT'),
+      DropdownButtonFormField<String>(value: format, items: const ['YouTube Shorts', 'YouTube 16:9', 'Instagram Reels', 'Square 1:1', 'Cinematic 21:9'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(), onChanged: (v) => setState(() => format = v!), decoration: const InputDecoration(border: OutlineInputBorder())),
+      const SizedBox(height: 14),
+      Row(children: [Expanded(child: _drop('DURATION', duration, ['30 seconds', '60 seconds', '90 seconds', '3 minutes'], (v) => setState(() => duration = v))), const SizedBox(width: 12), Expanded(child: _drop('QUALITY', quality, ['720p', '1080p', '4K (if supported)'], (v) => setState(() => quality = v)))]),
+      const SizedBox(height: 14),
+      _drop('VOICE LANGUAGE', voice, ['Hindi', 'English', 'No voice'], (v) => setState(() => voice = v)),
+      const SizedBox(height: 18),
+      SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: () => _message(context, prompt.text.trim().isEmpty ? 'Please enter a video idea first.' : 'Project brief prepared. Connect an AI video backend to generate the actual video.'), icon: const Icon(Icons.auto_awesome), label: const Text('Prepare AI video project'))),
+      const SizedBox(height: 8),
+      const Text('This screen prepares your project settings. Actual AI rendering requires a connected generation service.', style: TextStyle(color: _muted, fontSize: 12)),
+    ])),
+    const SizedBox(height: 18),
+    const _SectionTitle('SUPPORTED WORKFLOWS', 'Create a plan for any format'),
+    const Wrap(spacing: 8, runSpacing: 8, children: [ _ChipLabel('Text to video'), _ChipLabel('Image to video'), _ChipLabel('Voice-over'), _ChipLabel('Auto captions'), _ChipLabel('Storyboards'), _ChipLabel('Social videos') ]),
+  ]);
+  Widget _drop(String label, String value, List<String> options, ValueChanged<String> onChanged) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [ _FieldLabel(label), DropdownButtonFormField<String>(value: value, items: options.map((v) => DropdownMenuItem(value: v, child: Text(v, overflow: TextOverflow.ellipsis))).toList(), onChanged: (v) => onChanged(v!), decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12))) ]);
+}
+
+class ProjectsPage extends StatelessWidget {
+  const ProjectsPage({super.key});
+  @override
+  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(18), children: [
+    const _PageHeading('My Projects', 'Keep your creative work organised.'),
+    const SizedBox(height: 18),
+    _Panel(child: Column(children: [Icon(Icons.video_library_outlined, size: 52, color: _purple.withValues(alpha: .9)), const SizedBox(height: 12), const Text('Your project library is ready', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)), const SizedBox(height: 6), const Text('New projects will appear here when project storage is connected.', textAlign: TextAlign.center, style: TextStyle(color: _muted)), const SizedBox(height: 14), OutlinedButton.icon(onPressed: () => _message(context, 'Project storage will be connected in a later development stage.'), icon: const Icon(Icons.add), label: const Text('New project'))])),
+    const SizedBox(height: 18),
+    const _SectionTitle('PLANNED PROJECT TOOLS', 'Coming as the editor is developed'),
+    const _StepTile(number: '01', title: 'Drafts', detail: 'Continue unfinished video projects.'),
+    const _StepTile(number: '02', title: 'Recent exports', detail: 'Review rendered video files.'),
+    const _StepTile(number: '03', title: 'Project folders', detail: 'Organise work by channel or client.'),
+  ]);
+}
+
+class AudioPage extends StatelessWidget {
+  const AudioPage({super.key});
+  @override
+  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(18), children: [
+    const _PageHeading('Audio Studio', 'Prepare the sound for your next video.'),
+    const SizedBox(height: 18),
+    const _ToolCard(icon: Icons.mic_none_rounded, title: 'Voice recording', detail: 'Plan narration and voice-over recording.', tag: 'VOICE'),
+    const _ToolCard(icon: Icons.music_note_rounded, title: 'Music library', detail: 'Organise licensed music and sound effects.', tag: 'MUSIC'),
+    const _ToolCard(icon: Icons.graphic_eq_rounded, title: 'Audio mixing', detail: 'Plan volume, fades and track balance.', tag: 'MIXER'),
+    const _ToolCard(icon: Icons.subtitles_rounded, title: 'Captions', detail: 'Prepare subtitles and timed text.', tag: 'TEXT'),
+    const SizedBox(height: 10),
+    const Text('Audio processing and recording features will be activated when the native media engine is integrated.', style: TextStyle(color: _muted, fontSize: 12)),
+  ]);
+}
+
+class SettingsPage extends StatelessWidget {
+  final ThemeMode mode;
+  final ValueChanged<ThemeMode> onChanged;
+  const SettingsPage({super.key, required this.mode, required this.onChanged});
+  @override
+  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(18), children: [
+    const _PageHeading('Settings', 'Make the studio feel like yours.'),
+    const SizedBox(height: 18),
+    _Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('Appearance', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+      const SizedBox(height: 6),
+      const Text('Choose your preferred app theme.', style: TextStyle(color: _muted)),
+      const SizedBox(height: 12),
+      RadioListTile<ThemeMode>(contentPadding: EdgeInsets.zero, value: ThemeMode.dark, groupValue: mode, onChanged: (v) => onChanged(v!), title: const Text('Dark theme')),
+      RadioListTile<ThemeMode>(contentPadding: EdgeInsets.zero, value: ThemeMode.light, groupValue: mode, onChanged: (v) => onChanged(v!), title: const Text('Light theme')),
+      RadioListTile<ThemeMode>(contentPadding: EdgeInsets.zero, value: ThemeMode.system, groupValue: mode, onChanged: (v) => onChanged(v!), title: const Text('Use device setting')),
+    ])),
+    const SizedBox(height: 14),
+    const _ToolCard(icon: Icons.shield_outlined, title: 'Privacy and security', detail: 'Secure sign-in, protected media and safe API storage.', tag: 'SECURITY'),
+    const _ToolCard(icon: Icons.info_outline, title: 'About KUMAR EDIT', detail: 'AI VIDEO STUDIO • CREATE • EDIT • PRODUCE • PUBLISH', tag: 'VERSION 1.0'),
+  ]);
+}
+
+class _Panel extends StatelessWidget {
+  final Widget child;
+  const _Panel({required this.child});
+  @override
+  Widget build(BuildContext context) => Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(20), border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: .35))), child: child);
+}
+class _PageHeading extends StatelessWidget {
+  final String title, subtitle;
+  const _PageHeading(this.title, this.subtitle);
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w900)), const SizedBox(height: 5), Text(subtitle, style: const TextStyle(color: _muted))]);
+}
+class _SectionTitle extends StatelessWidget {
+  final String title, subtitle;
+  const _SectionTitle(this.title, this.subtitle);
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)), const SizedBox(height: 3), Text(subtitle, style: const TextStyle(color: _muted, fontSize: 12))]);
+}
+class _FieldLabel extends StatelessWidget {
+  final String text;
+  const _FieldLabel(this.text);
+  @override
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(bottom: 7), child: Text(text, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.3, color: _muted)));
+}
+class _ToolCard extends StatelessWidget {
+  final IconData icon;
+  final String title, detail, tag;
+  const _ToolCard({required this.icon, required this.title, required this.detail, required this.tag});
+  @override
+  Widget build(BuildContext context) => Container(margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(15), decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(18), border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: .3))), child: Row(children: [Container(width: 46, height: 46, decoration: BoxDecoration(color: _purple.withValues(alpha: .14), borderRadius: BorderRadius.circular(14)), child: Icon(icon, color: _purple)), const SizedBox(width: 13), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(fontWeight: FontWeight.bold)), const SizedBox(height: 3), Text(detail, style: const TextStyle(color: _muted, fontSize: 12))])), const SizedBox(width: 8), Text(tag, style: const TextStyle(color: _purple, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .7))]));
+  }
+}
+class _StepTile extends StatelessWidget {
+  final String number, title, detail;
+  const _StepTile({required this.number, required this.title, required this.detail});
+  @override
+  Widget build(BuildContext context) => ListTile(contentPadding: const EdgeInsets.symmetric(vertical: 2), leading: CircleAvatar(backgroundColor: _purple.withValues(alpha: .15), child: Text(number, style: const TextStyle(color: _purple, fontWeight: FontWeight.bold, fontSize: 11))), title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)), subtitle: Text(detail, style: const TextStyle(color: _muted, fontSize: 12)));
+}
+class _ChipLabel extends StatelessWidget {
+  final String text;
+  const _ChipLabel(this.text);
+  @override
+  Widget build(BuildContext context) => Chip(label: Text(text), side: BorderSide(color: _purple.withValues(alpha: .25)), backgroundColor: _purple.withValues(alpha: .08));
+}
+void _message(BuildContext context, String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
